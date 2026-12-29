@@ -1,0 +1,3 @@
+HUD Plus v1.0.9 e843c5efa85fd071725fdcccb6ddf1b1e66257a9
+https://github.com/LeongKY/HUD-Plus/tree/v1.0.9
+F30 renderer with separate F36 clusterhud adapter.

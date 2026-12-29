@@ -1,0 +1,1199 @@
+diff --git a/src/addontab.h b/src/addontab.h
+--- a/src/addontab.h
++++ b/src/addontab.h
+@@ -302,7 +302,27 @@
+     v = v * 10 + (b[i] - '0');
+   return v;
+ }
++#ifdef F36_REV
++inline bool same(const char *, const char *);
++inline bool isHudLayout(const Row &r) {
++  return r.type == kRadio && r.group == 10002 && r.local >= 4 && r.local <= 6 &&
++         same(g_addons[r.addon].name, "f36-rev");
++}
++// H2 stored only a4 (compact). Match the renderer on first use, after an
++// upgrade, or if a previous selection was interrupted between file updates.
++inline unsigned hudLayout(Row r) {
++  r.local = 5;
++  if (value(r) == 1)
++    return 5;
++  r.local = 4;
++  return value(r) == 1 ? 4 : 6;
++}
++#endif
+ inline bool on(const Row &r) {
++#ifdef F36_REV
++  if (isHudLayout(r))
++    return hudLayout(r) == r.local;
++#endif
+   return r.type != kButton && value(r) > 0;
+ }
+ inline void store(const Row &r, int v) {
+@@ -392,6 +412,30 @@
+     }
+     return true;
+   } else if (r->type == kRadio) {
++#ifdef F36_REV
++    if (isHudLayout(*r)) {
++      // Set the new row first so switching between compact and digital
++      // never leaves both flags absent while the renderer polls them.
++      store(*r, 1);
++      if (value(*r) == 1)
++        for (int i = 0; i < g_nRows; ++i) {
++          const Row &o = g_rows[i];
++          if (o.addon == r->addon && &o != r && isHudLayout(o))
++            store(o, 0);
++        }
++      unsigned active = hudLayout(*r);
++      for (int i = 0; update && i < g_nRows; ++i) {
++        const Row &o = g_rows[i];
++        if (o.addon == r->addon && isHudLayout(o))
++          update(o.model, o.local == active);
++      }
++      if (active == r->local)
++        forward(r->addon, active, 1);
++      snprintf(m, sizeof m, "CarPlayMenu: HUD Plus H3 layout %u requested, %u active", r->local, active);
++      say(m);
++      return true;
++    }
++#endif
+     for (int i = 0; i < g_nRows; i++) {
+       const Row &o = g_rows[i];
+       if (o.type != kRadio || o.addon != r->addon || o.group != r->group)
+@@ -427,7 +471,7 @@
+   return *a == *b;
+ }
+ // the value of key= in addon.ini's text into v (cap bytes, up to the line's end or a blank); false without the key
+-inline bool iniGet(const char *ini, const char *key, char *v, unsigned cap) {
++static inline bool iniGet(const char *ini, const char *key, char *v, unsigned cap) {
+   for (const char *l = ini; *l;) {
+     unsigned k = 0;
+     while (key[k] && l[k] == key[k])
+@@ -455,11 +499,23 @@
+   g_nProcs = 0;
+   snprintf(p, sizeof p, "%s/addons", ADDON_PLUGIN);
+   Dir *d = opendir(p);
+-  if (!d)
+-    return 0;
++  bool checkRev = false;
++#ifdef F36_REV
++  // The installed table can be readable even when QNX directory enumeration
++  // misses the process. Check the specific HUD Plus row once, after the scan.
++  for (int i = 0; i < g_nRows; ++i) {
++    const Row &r = g_rows[i];
++    if (r.type == kCheck && r.action == 10003 && r.local == 3 && r.model == 10007 &&
++        same(g_addons[r.addon].name, "f36-rev"))
++      checkRev = true;
++  }
++#endif
+   int n = 0;
+-  for (void *e; g_nProcs < kMaxAddons && (e = readdir(d)) != 0;) {
+-    const char *name = entryName(e);
++  while (g_nProcs < kMaxAddons) {
++    void *e = d ? readdir(d) : 0;
++    if (!e && !checkRev) break;
++    const char *name = e ? entryName(e) : "f36-rev";
++    if (!e) say("CarPlayMenu: addon f36-rev: checking installed row after scan miss");
+     unsigned k = 0;
+     while (name[k] && k <= (unsigned)kNameMax)
+       k++;
+@@ -470,6 +526,7 @@
+       say(m);
+       continue;
+     }
++    if (same(name, "f36-rev")) checkRev = false;
+     snprintf(p, sizeof p, "%s/addons/%s/addon.so", ADDON_PLUGIN, name);
+     long so = readAll(p, b, 2);
+     snprintf(p, sizeof p, "%s/addons/%s/addon.ini", ADDON_PLUGIN, name);
+@@ -482,6 +539,13 @@
+     iniGet(b, "kind", v, sizeof v);
+     if (!same(v, "process") && !same(v, "both"))
+       continue;  // a renderer (librghook-chs.so loads it in mm-ipod)
++    if (!e && (so != -2 || !same(v, "process") ||
++               !iniGet(b, "name", v, sizeof v) || !same(v, "f36-rev") ||
++               !iniGet(b, "start", v, sizeof v) || !same(v, "flag") ||
++               !iniGet(b, "flag", v, sizeof v) || !same(v, "3"))) {
++      say("CarPlayMenu: addon f36-rev: installed row mismatch");
++      continue;
++    }
+     Proc &pr = g_procs[g_nProcs++];
+     for (unsigned j = 0; j <= k; j++)
+       pr.name[j] = name[j];
+@@ -513,7 +577,7 @@
+       say(m);
+     }
+   }
+-  closedir(d);
++  if (d) closedir(d);
+   return n;
+ }
+ 
+diff --git a/src/cds.h b/src/cds.h
+--- a/src/cds.h
++++ b/src/cds.h
+@@ -31,6 +31,9 @@
+   "engine.rangeCalc",       "sensors.battery",       "driving.odometer",            "driving.averageConsumption",
+   "engine.consumption",     "sensors.temperatureExterior", "sensors.temperatureInterior", "driving.gear",
+   "driving.acceleratorPedal", "engine.torque",       "driving.acceleration",
++#ifdef F36_REV
++  "driving.mode", "driving.mode35up", "navigation.guidanceStatus",
++#endif
+ };
+ const unsigned kN = sizeof(kProps) / sizeof(kProps[0]);
+ 
+@@ -119,9 +122,111 @@
+   close(fd);
+ }
+ 
++#ifdef F36_REV
++// Reads only the copies. Do not parse or write files on either callback thread.
++struct RevSource { u32 stamp; bool cds; };
++struct RevStats {
++  u32 start, last, changes[2], age[2], bus, cds, writes, missed;
++  int previous[2];
++};
++static RevStats revStats;
++static int revValue(u32 i, const char *key, hud::RevSample *bus, u32 now, u32 age, RevSource *source=0) {
++  u32 bt = 0, ct = 0;
++  int v = bus ? bus->readAt(now, age, &bt) : -1;
++  char s[kValue];
++  if (copySlot(i, s, &ct) && (!age || revFresh(now, ct, age)) && (v < 0 || (int)(ct-bt) > 0)) {
++    int n = revNumber(s, key);
++    if (i == 0 && n < 0) n = revNumber(s, "rpmSpeed");
++    if (i == 0 && n < 0) n = revNumber(s, "rpm");
++    if (n >= 0) {
++      if (source) *source={ct,true};
++      return n;
++    }
++  }
++  if (source) *source={bt,false};
++  return v;
++}
++// Observe the worker's copies only. No file operations on the CDS or MOST
++// callback threads. Log signal age on a change, never the raw vehicle values.
++static void revNote(const RevData &r,const RevSource *sources,bool written) {
++  RevStats &s=revStats;
++  u32 now=r.at;
++  if (!s.last || now-s.last>1500) {
++    memset(&s,0,sizeof s);
++    s.start=now;
++    s.previous[0]=s.previous[1]=-1;
++  }
++  s.last=now;
++  int values[2]={r.gear,r.rpm};
++  for (unsigned j=0;j<2;++j) {
++    if (values[j]>=0 && s.previous[j]>=0 && values[j]!=s.previous[j]) {
++      u32 age=now-sources[j].stamp;
++      if (age<0x80000000u && age>s.age[j]) s.age[j]=age;
++      ++s.changes[j];
++      if (sources[j].cds) ++s.cds;
++      else ++s.bus;
++    }
++    s.previous[j]=values[j];
++  }
++  if (written) ++s.writes;
++  else ++s.missed;
++  if (now-s.start<5000) return;
++  if (flagGet("/var/opt/hmi/data/rw/carplaymenu/hud_debug")) {
++    char msg[224];
++    snprintf(msg,sizeof msg,"CarPlayMenu: F36.7 samples at %u gear %u rpm %u gear_ms %u rpm_ms %u bus %u cds %u writes %u missed %u",
++             now,s.changes[0],s.changes[1],s.age[0],s.age[1],s.bus,s.cds,s.writes,s.missed);
++    logLine(msg);
++  }
++  s.start=now;
++  s.changes[0]=s.changes[1]=s.age[0]=s.age[1]=s.bus=s.cds=s.writes=s.missed=0;
++}
++// A drive profile can be reported only when it changes. Do not expire an
++// unchanged profile after ten minutes, or accept an old value after detaching.
++static bool revKnownMode(int v) {
++  return v == 2 || v == 3 || v == 4 || v == 5 || v == 7 || v == 8 || v == 9;
++}
++static int revDriveMode(u32 now) {
++  const u32 reset = __atomic_load_n(&hud::revModeResetAt, __ATOMIC_ACQUIRE);
++  u32 at=0;
++  int mode=hud::revMode.readAt(now,0x7fffffffu,&at);
++  if (!revKnownMode(mode) || (reset && (int)(at-reset)<=0)) mode=-1;
++  for (u32 index=15;index<=16;++index) {
++    char text[kValue];
++    u32 stamp=0;
++    if (!copySlot(index,text,&stamp) || !revFresh(now,stamp,0x7fffffffu) ||
++        (reset && (int)(stamp-reset)<=0) || (mode>=0 && (int)(stamp-at)<=0)) continue;
++    int next=revNumber(text,"mode");
++    if (revKnownMode(next)) { mode=next; at=stamp; }
++  }
++  return mode;
++}
++static void revWrite() {
++  if (!hud::seenEnabled() || !hud::g_registered || !hud::g_hostOf[1]) return;
++  u32 now = hud::nowMs();
++  RevData r = { REV_MAGIC, now, -1, -1, -1, -1, now ^ REV_MAGIC };
++  RevSource sources[2];
++  r.rpm = revValue(0, "RPMSpeed", &hud::revRpm, now, 1250, &sources[1]);
++  r.gear = revValue(11, "gear", &hud::revGear, now, 60000, &sources[0]);
++  r.mode = revDriveMode(now);
++  r.nav = revValue(17, "guidanceStatus", 0, now, 0);
++  int fd = open(REV_DATA, O_WRONLY | O_CREAT, 0644);
++  bool written=fd>=0 && write(fd,&r,sizeof r)==sizeof r;
++  if (fd>=0) close(fd);
++  revNote(r,sources,written);
++}
++#endif
+ void *writer(void *) {
+   u32 seen = 0;
+   for (;;) {
++#ifdef F36_REV
++    f36launch::tick();
++    if (kHudOnly && flagGet("/var/opt/hmi/data/rw/carplaymenu/addon/f36-rev/a3")) {
++      for (int j = 0; j < 5; ++j) {
++        revWrite();
++        usleep(100000);
++      }
++    } else
++#endif
+     usleep(500000);
+     u32 c = __atomic_load_n(&g_changes, __ATOMIC_ACQUIRE);
+     if (c == seen)
+diff --git a/src/cpm.cpp b/src/cpm.cpp
+--- a/src/cpm.cpp
++++ b/src/cpm.cpp
+@@ -1247,6 +1247,8 @@
+ }  // namespace
+ #include "pbwpatch.h"
+ #include "iniwide.h"
++#define F36_REV
++#include "f36rev.h"
+ #include "hud.h"
+ #include "cprestart.h"
+ #include "ccfilter.h"
+@@ -2125,6 +2127,48 @@
+     shadowOff(kConnectivityShadow);
+ }
+ 
++// The --hud install draws through mm-ipod and clusterhud. Only the HMI may receive
++// replies to EVO's drawing calls. Use the same DSI receiver as the full install,
++// without the legacy drawing worker, test channel or HMI patches.
++bool someipCar();
++#ifdef HUD_NO_MOST
++void *hudObserverThread(void *) {
++  if (!hud::seenSocket() || !hud::dsiOpen()) {
++    hud::seenSwitch(false);
++    logLine("CarPlayMenu: HUD: passive observer unavailable");
++    return 0;
++  }
++  logLine("CarPlayMenu: HUD: passive observer started");
++  for (;;) {
++    usleep(50000);
++    hud::seenFlush(true);  // deliver a final 0 m update even when no other message follows
++  }
++}
++#endif
++void hudObserver(bool on) {
++#ifdef HUD_NO_MOST
++  if (!kHudOnly || g_safe)
++    return;
++  if (!on || !hud::seenWanted() || someipCar()) {
++    hud::seenSwitch(false);
++    return;
++  }
++  hud::seenSwitch(true);
++  if (hud::g_started)
++    return;
++  hud::g_log = logLine;
++  int t;
++  if (pthread_create(&t, 0, hudObserverThread, 0) == 0)
++    hud::g_started = true;
++  else {
++    hud::seenSwitch(false);
++    logLine("CarPlayMenu: HUD: passive observer unavailable");
++  }
++#else
++  (void)on;
++#endif
++}
++
+ void mapAreaFollow();
+ void applyAtStart() {
+   char b[200];
+@@ -2137,6 +2181,9 @@
+       logLine("CarPlayMenu: SAFE MODE (boot.sh: 3 failed boots in a row): no switch applied; Restart to apply leaves safe mode");
+       return;
+     }
++    hudObserver(g_options[OPT_HUD].on);
++    if (g_altScreen)
++      mapAreaFollow();  // --hud uses the same player. Reconcile its saved box before rebuilding the wrapper.
+     if (g_options[OPT_FS].on && fsAvailable())
+       fullscreenOn();  // CARPLAY_FULLSCREEN coded: the layout only (the link goes away at a reboot: made again)
+     else if (g_options[OPT_FS].on)
+@@ -2212,7 +2259,7 @@
+ //    map, 300 dpi, 10 fps) and URL 9 of the car session of 2026-12-09 (map only, the car centred); written only then, marked by
+ //    hud_video.ours, and removed again with the option. One set by hand stays.
+ // Connectivity reads alt_screen when it starts and libcppinch.so comes with the wrapper (needConn): applies after Restart to apply.
+-// Full install only (the HUD-only install has no libcppinch.so). Car 2026-12-09: CarPlay dropped with reason 248 at times with the
++// Both installs (hudConn). Car 2026-12-09: CarPlay dropped with reason 248 at times with the
+ // video on (open): hence beta, off by default.
+ const char *const kHudVideoAlt = "248 116 2 1 2 16 1 300 25";
+ const char *const kHudVideoUrl = "maps:/car/instrumentcluster/map?showETA=no&maneuverLayout=topAligned&showSpeedLimit=no";
+@@ -2293,12 +2340,13 @@
+ // k 2 (Guidance in HUD): kCardUrl in Apple Maps mode, else kGuideUrl; the map in the HUD with Full HUD: kFullHudUrl; the map in the
+ // HUD: kHudVideoUrl; the map in the cluster (k 1): kClusterMapUrl
+ bool fullHudPicked();
++bool sixWbFullMap();
+ void urlFor(int k) {
+   char url[128];
+   snprintf(url, sizeof url, "%s/alt_screen_url", kCfgDir);
+   unlink(url);
+   fileWrite(url, k >= 2                      ? (guideMode() == 1 ? kCardUrl : kGuideUrl)  // 2 and 3: guidance in HUD / in cluster
+-                 : k == 0 && fullHudPicked() ? kFullHudUrl
++                 : k == 0 && fullHudPicked() ? (sixWbFullMap() ? kClusterMapUrl : kFullHudUrl)
+                  : k == 1                    ? kClusterMapUrl
+                                              : kHudVideoUrl);
+ }
+@@ -2535,15 +2583,27 @@
+   snprintf(p, sizeof p, "%s/cluster_map_full", kCfgDir);
+   return flagGet(p);
+ }
+-// the HUD's whole box the player saw (carplaymenu/hud_area "w h x y", pipplayer.cpp hudAreaKeep): false if none or out of range
++// Prefer the player's measurement. Before the first frame, an explicit 6WB + HUD choice in --hud
++// can already select the 6WB extended area (issue #89) instead of requesting the MINI's 408 x 120.
+ bool hudArea(int &w, int &h, int &x, int &y) {
+   char p[128];
+   int v[4];
+   snprintf(p, sizeof p, "%s/hud_area", kCfgDir);
+-  if (numsRead(p, v, 4) != 4 || v[0] < 64 || v[0] > 800 || v[1] < 32 || v[1] > 480 || v[2] < -400 || v[2] > 0 || v[3] < -240 || v[3] > 0)
+-    return false;
++  if (numsRead(p, v, 4) != 4 || v[0] < 64 || v[0] > 800 || v[1] < 32 || v[1] > 480 || v[2] < -400 || v[2] > 0 || v[3] < -240 || v[3] > 0) {
++    int car = kHudOnly ? carLevel() : 0;
++    if ((car != 3 && car != 4) || someipCar())
++      return false;
++    w = 248, h = 116, x = -66, y = -27;
++    return true;
++  }
+   w = v[0] & ~3, h = v[1], x = v[2], y = v[3];
+   return true;
++}
++// F-series 6WB compatibility: ask for the map alone, keeping the extended HUD claim.
++// This changes neither the cluster target nor Native guidance's separate card request.
++bool sixWbFullMap() {
++  int w, h, x, y;
++  return kHudOnly && hudArea(w, h, x, y) && w == 248 && h == 116 && x == -66 && y == -27 && !someipCar();
+ }
+ void mapBox(int size, int &w, int &h, int &ah, int &x, int &y) {
+   w = kMapW[size], h = kMapH[size], ah = kAltH[size], x = kMapX[size], y = 0;
+@@ -2714,13 +2774,20 @@
+     t[--n] = 0;
+   // Map in cluster: the HUD map's URL (with options) that up to 2.0.0-beta.17 went to the cluster too becomes the plain one
+   bool full = mode == 0 && fullHudPicked();
+-  const char *other = mode == 1 ? kHudVideoUrl : full ? kHudVideoUrl : kFullHudUrl;
+-  u32 i = 0;
+-  while (other[i] && t[i] == other[i])
+-    i++;
+-  if (other[i] || t[i])
++  bool plain = full && sixWbFullMap();
++  auto matches = [&](const char *s) {
++    u32 i = 0;
++    while (s[i] && t[i] == s[i])
++      i++;
++    return !s[i] && !t[i];
++  };
++  if (!matches(mode == 1 || full ? kHudVideoUrl : kFullHudUrl) && !(plain && matches(kFullHudUrl)))
+     return;
+   urlFor(mode);
++  if (plain) {
++    logLine("CarPlayMenu: 6WB Full HUD: plain map URL from the next restart");
++    return;
++  }
+   if (mode == 1) {
+     logLine("CarPlayMenu: Map in cluster: the iPhone asked for the plain map URL, from the next restart");
+     return;
+@@ -2743,11 +2810,22 @@
+     return;
+   int target = cluster ? 2 : 1;
+   mapBox(target, bw, bh, ah, bx, by);
+-  if (hv[0] == bw && hv[1] == bh && (cluster || (hv[3] == bx && hv[4] == by)))
++  // The two files can come from different boots. Recognize only the menu's old MINI
++  // dimensions and dpi, even if hud_video is already correct. Preserve custom phone sizes.
++  int oldScale = -1;
++  if (full && sixWbFullMap())
++    for (int i = 0; i < 5; i++)
++      if (as[0] == kMapW[1] * kDets[i] / 100 && as[1] == kAltH[1] * kDets[i] / 100 && as[7] == 300 * kDets[i] / 100)
++        oldScale = i;
++  if (oldScale < 0 && hv[0] == bw && hv[1] == bh && (cluster || (hv[3] == bx && hv[4] == by)))
+     return;
+   int size, col, dpi, det;
+   mapLevels(size, col, dpi, det);
+-  mapApply(target, col, dpi, det);
++  mapApply(target, col, dpi, oldScale >= 0 ? oldScale : det);
++  if (oldScale >= 0) {
++    logLine("CarPlayMenu: 6WB Full HUD: replaced MINI phone dimensions, from the next restart");
++    return;
++  }
+   char b[200];
+   snprintf(b, sizeof b, cluster ? "CarPlayMenu: Map in cluster: the cluster's box %dx%d (map_area) instead of %dx%d, from the next restart"
+                                 : "CarPlayMenu: Full HUD: the HUD's whole box %dx%d (hud_area) instead of %dx%d, from the next restart",
+@@ -3085,6 +3163,7 @@
+   }
+   if (kHudOnly) {  // the HUD-only menu: mm-ipod (route guidance and drawing) reads it all when CarPlay connects
+     if (i == OPT_HUD) {
++      hudObserver(on);
+       if (on)
+         routeGuidanceOn();
+       else
+@@ -3558,13 +3637,31 @@
+ // command file; a process addon runs in a process of its own (libcpaddon.so preloaded into /bin/cat, src/addonrun.cpp), started
+ // here at the HMI start as the tester pictures are (testStart), or with its row (addon.ini start=flag). The runner restarts an addon
+ // that ended on a failure itself (max_restarts, src/addonrun.cpp). Not started in safe mode (the rows still save and forward).
+-const char *const kAddonRunner = "LD_PRELOAD=/fs/sda1/opt/hmi/data/ID5/Plugins/CarPlayMenu/libcpaddon.so";
++#define CPA_RUNNER_DISK "/fs/sda1/opt/hmi/data/ID5/Plugins/CarPlayMenu/libcpaddon.so"
++#define CPA_RUNNER_PLUGIN ADDON_PLUGIN "/libcpaddon.so"
++#include "f36launch.h"
+ void addonSpawn(const char *name) {
++  if (kHudOnly && addons::same(name, "f36-rev")) {
++    if (!g_safe) {
++      logLine("CarPlayMenu: addon f36-rev: launch queued");
++      f36launch::request();
++    }
++    return;
++  }
+   int (*sp)(int, const char *, const char *, ...) =
+       (int (*)(int, const char *, const char *, ...))dlsym(dlopen("libc.so.3", 2), "spawnle");
+   char env[48];
+   snprintf(env, sizeof env, "CPA_ADDON=%s", name);
+-  const char *envp[] = { kAddonRunner, env, 0 };
++  const char *runner = "LD_PRELOAD=" CPA_RUNNER_DISK;
++  if (!flagGet(CPA_RUNNER_DISK)) {
++    if (!flagGet(CPA_RUNNER_PLUGIN)) {
++      logLine("CarPlayMenu: addon runner unavailable on both paths");
++      return;
++    }
++    logLine("CarPlayMenu: addon runner using installed plugin path");
++    runner = "LD_PRELOAD=" CPA_RUNNER_PLUGIN;
++  }
++  const char *envp[] = { runner, env, 0 };
+   int r = sp ? sp(3 /* P_NOWAITO */, "/bin/cat", "cat", (char *)0, envp) : -1;
+   char m[160];
+   snprintf(m, sizeof m, r == -1 ? "CarPlayMenu: addon %s: the runner could not be started"
+diff --git a/src/f36launch.h b/src/f36launch.h
+new file mode 100644
+--- /dev/null
++++ b/src/f36launch.h
+@@ -0,0 +1,97 @@
++// The menu only queues a start. The telemetry writer owns the child slot,
++// resolves symbols, launches and reaps without ever waiting for an exit.
++namespace f36launch {
++static unsigned requested;
++static int child;
++static int (*collect)(int, int *, int);
++static unsigned int pending;
++static void request() {
++  __atomic_store_n(&requested, 1u, __ATOMIC_RELEASE);
++}
++
++// Same QNX inheritance layout and signal defaults as clusterhud src/client/spawn.c.
++struct SignalSet { unsigned int bits[2]; };
++struct Inheritance {
++  unsigned int flags;
++  int group;
++  SignalSet mask, defaults;
++  char rest[64];
++};
++static_assert(sizeof(Inheritance) == 88, "QNX ARM inheritance");
++typedef int (*Launch)(const char *, int, const int *, const Inheritance *, const char *const *, const char *const *);
++typedef int (*Signals)(SignalSet *);
++typedef int (*Reap)(int, int *, int);
++static void errorLine(const char *format, int code) {
++  char m[112];
++  snprintf(m, sizeof m, format, code);
++  logLine(m);
++}
++
++static int mapped(bool disk) {
++  static void *lib;
++  if (!lib) lib = dlopen("libc.so.3", 2);
++  if (!lib) lib = dlopen(0, 2);
++  Launch spawnFn = lib ? (Launch)dlsym(lib, "spawn") : 0;
++  Signals fill = lib ? (Signals)dlsym(lib, "sigfillset") : 0;
++  Signals empty = lib ? (Signals)dlsym(lib, "sigemptyset") : 0;
++  collect = lib ? (Reap)dlsym(lib, "waitpid") : 0;
++  Inheritance inh = {};
++  if (!spawnFn || !fill || !empty || !collect || fill(&inh.defaults) || empty(&inh.mask)) {
++    logLine("CarPlayMenu: addon f36-rev: mapped launch unavailable");
++    return -1;
++  }
++  inh.flags = 6; // SPAWN_SETSIGMASK | SPAWN_SETSIGDEF
++  int fd = open("/dev/null", 2);
++  if (fd < 0) {
++    errorLine("CarPlayMenu: addon f36-rev: mapped launch failed errno %d", cpr::lastErrno());
++    return -1;
++  }
++  int fds[3] = { fd, fd, fd };
++  const char *args[] = { "cat", 0 };
++  const char *env[] = { "PATH=/boot/bin:/bin:/usr/bin:/proc/boot:/opt/sys/bin",
++      "LD_LIBRARY_PATH=/boot/lib:/lib:/opt/sys/lib:/opt/share/lib", "CPA_ADDON=f36-rev",
++      disk ? "LD_PRELOAD=" CPA_RUNNER_DISK : "LD_PRELOAD=" CPA_RUNNER_PLUGIN, 0 };
++  int pid = spawnFn("/bin/cat", 3, fds, &inh, args, env);
++  int err = pid < 0 ? cpr::lastErrno() : 0;
++  close(fd);
++  if (pid < 0) errorLine("CarPlayMenu: addon f36-rev: mapped launch failed errno %d", err);
++  else logLine("CarPlayMenu: addon f36-rev: mapped launch accepted");
++  return pid;
++}
++
++// Only these two installed locations and the built-in addon. Never place
++// a value from the menu, a log or a settings file in the shell command.
++#define F36_RUN(path) "export CPA_ADDON=f36-rev LD_PRELOAD=" path "; exec /bin/cat </dev/null >/dev/null 2>&1"
++static void tick() {
++  if (child > 0 && collect) {
++    int status = 0;
++    int done = collect(child, &status, 0x0040 /* WNOHANG */);
++    if (done == child || (done < 0 && cpr::lastErrno() != 4 /* EINTR */)) child = 0;
++  }
++  if (__atomic_exchange_n(&requested, 0u, __ATOMIC_ACQ_REL)) pending = 4;
++  if (!pending) return;
++  if (!kHudOnly || g_safe || !flagGet(ADDON_CFG "/addon/f36-rev/a3")) {
++    pending = 0;
++    return;
++  }
++  if (child > 0) { --pending; return; }
++  pending = 0;
++  bool disk = flagGet(CPA_RUNNER_DISK);
++  if (!disk && !flagGet(CPA_RUNNER_PLUGIN)) {
++    logLine("CarPlayMenu: addon runner unavailable on both paths");
++    return;
++  }
++  if (!disk) logLine("CarPlayMenu: addon runner using installed plugin path");
++  int pid = mapped(disk);
++  if (pid >= 0) child = pid;
++  else {
++    pid = spawnl(3 /* P_NOWAITO */, "/bin/ksh", "ksh", "-c",
++                 disk ? F36_RUN(CPA_RUNNER_DISK) : F36_RUN(CPA_RUNNER_PLUGIN), (char *)0);
++    if (pid < 0) errorLine("CarPlayMenu: addon f36-rev: fallback launch failed errno %d", cpr::lastErrno());
++    else logLine("CarPlayMenu: addon f36-rev: fallback launch accepted");
++  }
++  logLine(pid < 0 ? "CarPlayMenu: addon f36-rev: the runner could not be started"
++                  : "CarPlayMenu: addon f36-rev: runner started (log: /dev/shmem/cpa-f36-rev.log)");
++}
++#undef F36_RUN
++}
+diff --git a/src/f36rev.h b/src/f36rev.h
+new file mode 100644
+--- /dev/null
++++ b/src/f36rev.h
+@@ -0,0 +1,39 @@
++// F36 HUD-only, local records. CLOCK_MONOTONIC milliseconds, wrapping at 32 bits.
++#pragma once
++#define REV_DATA "/dev/shmem/cpa-f36-rev.data"
++#define REV_HOLD "/dev/shmem/cpa-f36-rev.idle"
++#define REV_MAGIC 0x33564552u
++struct RevData {
++  unsigned magic, at;
++  int rpm, gear, mode, nav;
++  unsigned end;
++};
++static inline int revFresh(unsigned now, unsigned at, unsigned limit) {
++  return now - at <= limit || at - now < 50;
++}
++static inline int revNumber(const char *s, const char *key) {
++  for (; *s; ++s) {
++    if (*s != '"') continue;
++    unsigned i = 0;
++    while (key[i] && s[i+1] == key[i]) ++i;
++    if (key[i] || s[i+1] != '"') continue;
++    const char *p = s+i+2;
++    while (*p == ' ' || *p == '\t') ++p;
++    if (*p++ != ':') return -1;
++    while (*p == ' ' || *p == '\t') ++p;
++    if (*p < '0' || *p > '9') return -1;
++    int v = 0;
++    while (*p >= '0' && *p <= '9') {
++      v = v*10 + *p++ - '0';
++      if (v > 16000) return -1;
++    }
++    if (*p == '.') {
++      ++p;
++      if (*p < '0' || *p > '9') return -1;
++      while (*p >= '0' && *p <= '9') ++p;
++    }
++    while (*p == ' ' || *p == '\t') ++p;
++    return *p == ',' || *p == '}' ? v : -1;
++  }
++  return -1;
++}
+diff --git a/src/hud.h b/src/hud.h
+--- a/src/hud.h
++++ b/src/hud.h
+@@ -249,6 +249,31 @@
+   return rc >= 0;
+ }
+ 
++#ifdef F36_REV
++// Only listen to the registry's Vehicle. No requests or display calls.
++static u16 revVehicle;
++struct __attribute__((visibility("hidden"))) RevSample {
++  u32 seq, at, value;
++  void note(u32 v) {
++    __atomic_add_fetch(&seq, 1, __ATOMIC_ACQ_REL);
++    __atomic_store_n(&value, v, __ATOMIC_RELAXED);
++    __atomic_store_n(&at, nowMs(), __ATOMIC_RELAXED);
++    __atomic_add_fetch(&seq, 1, __ATOMIC_RELEASE);
++  }
++  int readAt(u32 now, u32 age, u32 *stamp) {
++    u32 a = __atomic_load_n(&seq, __ATOMIC_ACQUIRE);
++    u32 v = __atomic_load_n(&value, __ATOMIC_RELAXED);
++    u32 t = __atomic_load_n(&at, __ATOMIC_RELAXED);
++    __atomic_thread_fence(__ATOMIC_ACQUIRE);
++    if (!a || (a&1) || a != __atomic_load_n(&seq, __ATOMIC_ACQUIRE) || !revFresh(now, t, age)) return -1;
++    *stamp = t;
++    return (int)v;
++  }
++};
++static RevSample revRpm, revGear, revMode;
++// Invalidate old CDS modes across a MOST disconnect. The callbacks never wait.
++static u32 revModeResetAt;
++#endif
+ void onAttached(void *) {
+   resetNativeBars();
+   g_attached = 1;
+@@ -270,6 +295,12 @@
+     g_log("CarPlayMenu: HUD: attached to MOSTSubSystem.DSYSMOSTServer, registering");
+ }
+ void onDetached(void *) {
++#ifdef F36_REV
++  revVehicle = 0;
++  const u32 detachedAt = nowMs();
++  __atomic_store_n(&revModeResetAt, detachedAt ? detachedAt : 1u, __ATOMIC_RELEASE);
++  revRpm.note(0); revGear.note(0); revMode.note(0);
++#endif
+   resetNativeBars();
+   g_attached = 0;
+   g_registered = 0;
+@@ -342,7 +373,7 @@
+ }
+ void dbgMsg(const char *dir, u16 src, u16 dst, u16 fkt, u8 op, const u8 *p, u32 len) {
+   u32 dn = len >= 32 ? rd32(p + 28) : 0;
+-  if (32 + dn > len)
++  if (len < 32 || dn > len - 32)
+     dn = len > 32 ? len - 32 : 0;
+   char h[40];
+   snprintf(h, sizeof h, "%s %04x>%04x", dir, src, dst);
+@@ -427,8 +458,14 @@
+     }
+     listed = listed || cnt > 0;
+     u16 t0 = 0, t2 = 0;
++#ifdef F36_REV
++    revVehicle = 0;
++#endif
+     for (u32 i = 0; i < cnt && 4 + i * 4 + 4 <= len; i++) {
+       u16 key = rd16(p + 4 + i * 4 + 2);
++#ifdef F36_REV
++      if (key == 0x0500) revVehicle = rd16(p + 4 + i * 4);
++#endif
+       if (key == ((kFBlock << 8) | 0) && !t0)
+         t0 = rd16(p + 4 + i * 4);
+       if (key == ((kFBlock << 8) | 2) && !t2)
+@@ -456,14 +493,35 @@
+     u16 dst = rd16(p + 12), src = rd16(p + 14);
+     u8 fb = p[16], inst = p[17], op = p[20];
+     u16 fkt = rd16(p + 18);
+-    u32 an = len >= 32 ? rd32(p + 28) : 0;
+-    if (32 + an > len)
+-      an = 0;
++    u32 an = rd32(p + 28);
++    if (an > len - 32)
++      return;
+     seenFlush(false);  // cluster "chs": factory signs still waiting go out
++    u32 varTag = rd32(p + 4), varVal = rd32(p + 8);
++    bool normal = varTag == 2 && !(varVal >= 4 && varVal <= 9);
++#ifdef F36_REV
++    if (normal && fb == 5 && !inst && op == 0xC && revVehicle && src == revVehicle && src != g_self) {
++      if (fkt == 0xCD0 && an >= 2) revRpm.note((p[32] << 8 | p[33]) >> 2);
++      if (fkt == 0x228 && an == 1) revGear.note(p[32]);
++      if (fkt == 0xC73 && an == 4) revMode.note(p[32]);
++    }
++#endif
++    if (fb == 0x52 && inst == 0 && fkt == 0xC17 && op == 0xC) {
++      // No location in the datagram, its hash, or the debug log. The service uses speed to
++      // finish a warning when the last countdown update never arrives.
++      if (seenEnabled() && normal && src != g_self && an >= 14) {
++        u8 motion[14] = {};
++        motion[8] = p[32 + 8];
++        motion[12] = p[32 + 12];
++        motion[13] = p[32 + 13];
++        seenNote(src, dst, fb, inst, op, fkt, motion, sizeof motion);
++      }
++      return;
++    }
+     // day / night, for the effect colour (see g_night): the HMI tells Connectivity CarPlay's night mode (a method: sender handle, then
+     // the value, last byte non-zero = night; read from the HMI's MOST map, not seen in a car yet). The first sightings are logged.
+     if ((fb == 0x24 && inst == 0x70 && fkt == 0xCD7) || (fb == 0x05 && fkt == 0xC31)) {
+-      if (fb == 0x24 && src != g_self && rd32(p + 4) == 2 && !(rd32(p + 8) >= 4 && rd32(p + 8) <= 9))
++      if (fb == 0x24 && src != g_self && normal)
+         seenNote(src, dst, fb, inst, op, fkt, p + 32, an);  // the service's day / night colours too
+       if (g_dnLogged < 12) {
+         g_dnLogged++;
+@@ -499,7 +557,6 @@
+       g_tcAckCode = (op == 0xF || op == 9) && an >= 3 ? p[32 + 2] : 0;  // [handle u16][error code]...
+       __atomic_add_fetch(&g_tcAckSeq, 1, __ATOMIC_RELEASE);
+     }
+-    u32 varTag = rd32(p + 4), varVal = rd32(p + 8);
+     // ImageGetSize answers: [handle][w][h] (F54, 6 bytes) or [handle][01][w][h] (6WB, 7 bytes), sizes u16 big-endian. The F54 also
+     // answers for handles it does not have, with 0 x 0: only a real size counts. Only the terminal drawn on.
+     if (fkt == 0xC04 && dst == g_self && src != g_self && inst == g_inst) {
+@@ -548,12 +605,9 @@
+         g_picRefused++;
+     }
+     dbgMsg(src == g_self ? "echo" : dst == g_self ? "in  " : "seen", src, dst, fkt, op, p, len);
+-    bool normal = varTag == 2 && !(varVal >= 4 && varVal <= 9);  // not the send status of a message of ours
+     bool drawing = (fkt >= 0x200 && fkt <= 0x22B) || (fkt >= 0xC03 && fkt <= 0xC09);
+-    u32 dn = rd32(p + 28);
++    u32 dn = an;
+     const u8 *dd = p + 32;
+-    if (32 + dn > len)
+-      dn = 0;
+     seenHud(src, dst, inst, fkt, op, normal, dd, dn);  // cluster "chs": what the clusterhud service's own client never gets
+     // the navigation's set-up answers (the cluster's ResultAck to another client: we create nothing), per terminal
+     int slot = slotOf(inst);
+@@ -624,6 +678,8 @@
+   S.connCtor(g_conn);
+   S.cliCtor(g_cli, "DSYSMOSTServer", "MOSTSubSystem", 4, 5);
+   void **vt = (void **)calloc(16, sizeof(void *));  // CDSIClient vtable: 8 slots (0x28 bytes with the header)
++  if (!vt)
++    return false;
+   memcpy(vt, (char *)S.vtable + 8, 8 * sizeof(void *));
+   vt[3] = (void *)&onAttached;
+   vt[4] = (void *)&onDetached;
+@@ -2793,9 +2849,9 @@
+   const u32 kGuideGapMs = 8000;
+   if (kombi && g_log)
+     g_log("CarPlayMenu: HUD: cluster 'kombi' or 'chs': the directions go out from the librghook in mm-ipod, nothing drawn on MOST");
+-  g_seenOn = seenWanted();
++  seenSwitch(seenWanted());
+   u32 seenLogMs = nowMs(), seenLogged = 0;
+-  if (g_seenOn && g_log)
++  if (seenEnabled() && g_log)
+     g_log("CarPlayMenu: HUD: cluster 'chs': other clients' HUD calls (BMW's own output) go to clusterhud as factory signs");
+   for (;;) {
+     // without a route every 1 s (the file only exists in a session with guidance); 300 ms while an effect runs (the blink's 600 ms phase)
+@@ -2814,7 +2870,7 @@
+     }
+     runCmds();
+     seenFlush(true);
+-    if (g_seenOn && nowMs() - seenLogMs >= 60000 && g_seenRecs != seenLogged && g_log) {  // a line a minute while some go
++    if (seenEnabled() && nowMs() - seenLogMs >= 60000 && g_seenRecs != seenLogged && g_log) {  // a line a minute while some go
+       seenLogMs = nowMs();
+       seenLogged = g_seenRecs;
+       logf1("CarPlayMenu: HUD: factory signs to clusterhud: %u datagrams, %u messages, %u left out", g_seenDgrams, g_seenRecs,
+diff --git a/src/hudseen.h b/src/hudseen.h
+--- a/src/hudseen.h
++++ b/src/hudseen.h
+@@ -13,13 +13,15 @@
+ //     length and FNV-1a hash over the whole data, which is why the hash is of all of it;
+ //   * another client's drawing calls themselves (op <= 8), except our own (isOurs), should a unit deliver them;
+ //   * HUDSelection status (C01, op C) from anyone but us;
+-//   * CarPlay's night mode (24/70 CD7), for the service's day / night colours.
++//   * CarPlay's night mode (24/70 CD7), for the service's day / night colours;
++//   * while a 6WB warning counts down, fix and speed only (52/00 C17), never the coordinates.
+ // No session, no answer: one datagram of up to 8 records (52 bytes each: addresses, FBlock, instance, op, function, the first 32
+ // data bytes, the whole length, the hash), header + 424 bytes, little endian.
+ // Rate: a datagram goes when 8 records are waiting, or when the oldest has waited 100 ms, never sooner than 50 ms after the last
+-// (at most 20 a second, 160 records). A record that finds the queue full and the gap not over is left out and counted
++// (at most 20 a second, 160 records). A 6WB warning bar can displace the last record and goes at the first gap.
++// A regular record that finds the queue full and the gap not over is left out and counted
+ // (`dropped` in the next datagram). What is left goes with the next MOST message of any kind (the cluster answers the service's
+-// calls all the time while it draws) or at the worker's next cycle (0.3-1 s).
++// calls all the time while it draws) or at the worker's next cycle (50 ms for the HUD-only observer).
+ // Neither side ever waits for the other: the DSI thread and the worker each take the queue with a try-lock and drop / skip when
+ // it is held; sendto has MSG_DONTWAIT. No service running: the datagrams go nowhere (UDP), nothing else happens.
+ // Switch: none; on when carplaymenu/cluster says "chs" (read when the worker starts). Tests set g_seenOn / g_seenPort.
+@@ -37,6 +39,16 @@
+   u8 d[32];
+ };
+ volatile int g_seenOn;  // 1: forward (cluster "chs")
++static int seenReset;
++static bool seenEnabled() {
++  return __atomic_load_n(&g_seenOn, __ATOMIC_ACQUIRE) != 0;
++}
++// Menu thread: disable without waiting for a send in progress. The next queue owner discards the old tail.
++static void seenSwitch(bool on) {
++  __atomic_store_n(&g_seenOn, (int)on, __ATOMIC_RELEASE);
++  if (!on)
++    __atomic_store_n(&seenReset, 1, __ATOMIC_RELEASE);
++}
+ u32 g_seenPort = HUD_CHS_PORT;
+ SeenRec g_seenQ[kSeenMax];
+ volatile u32 g_seenN, g_seenDropped, g_seenLast, g_seenDgrams, g_seenRecs, g_seenLostTotal;
+@@ -115,6 +127,12 @@
+   put32(b + 8, 0);        // session 0: none needed
+   put32(b + 12, ++g_seenDgrams);
+   b[16] = (u8)n;
++#ifdef F36_REV
++  // Preserve observation times across batches even if the service receives
++  // one packet later than the next. Old receivers ignore both reserved fields.
++  b[17] = 0x36;
++  put32(b + 20, now);
++#endif
+   put16(b + 18, g_seenDropped > 0xffff ? 0xffff : g_seenDropped);
+   for (u32 k = 0; k < n; k++) {
+     const SeenRec &r = g_seenQ[k];
+@@ -156,18 +174,45 @@
+   return !g_seenLast || now - g_seenLast >= kSeenGapMs;
+ }
+ 
++// 6WB warning countdown (clusterhud 0.5.21 factory.c). The service's own bar ends in 02.
++// A time window for motion samples only. The service decides when to take the HUD back.
++static u32 seenBarMs;
++static void seenResetIfNeeded() {  // with g_seenLock
++  if (__atomic_exchange_n(&seenReset, 0, __ATOMIC_ACQ_REL)) {
++    g_seenN = g_seenDropped = 0;
++    seenBarMs = 0;
++  }
++}
++
+ // a message onData chose (DSI thread)
+ void seenNote(u16 src, u16 dst, u8 fb, u8 inst, u8 op, u16 fkt, const u8 *d, u32 n) {
+-  if (!g_seenOn)
++  if (!seenEnabled())
+     return;
+   u32 now = nowMs();
++  bool bar = fb == 0x82 && inst == 2 && fkt == 0x227 && n >= 7 && d[0] == 0 && d[1] == 0x35 && d[6] == 0;
+   if (__sync_lock_test_and_set(&g_seenLock, 1)) {  // the worker is sending: this one is left out
+     g_seenDropped++;
+     g_seenLostTotal++;
+     return;
+   }
++  seenResetIfNeeded();
++  bool motion = fb == 0x52 && inst == 0 && fkt == 0xC17;
++  if (!seenEnabled() || (motion && (!seenBarMs || now - seenBarMs >= 60000))) {
++    if (motion)
++      seenBarMs = 0;
++    __sync_lock_release(&g_seenLock);
++    return;
++  }
++  bool barStart = bar && !seenBarMs && (d[2] || d[3] || d[4] || d[5]);
++  if (bar)
++    seenBarMs = (d[2] || d[3] || d[4] || d[5]) ? (now ? now : 1) : 0;
+   if (g_seenN == kSeenMax && seenGapOver(now))
+     seenSend(now);
++  if (bar && g_seenN == kSeenMax) {
++    g_seenN--;
++    g_seenDropped++;
++    g_seenLostTotal++;
++  }
+   if (g_seenN < kSeenMax) {
+     SeenRec &r = g_seenQ[g_seenN];
+     r.src = src;
+@@ -186,27 +231,30 @@
+     g_seenDropped++;
+     g_seenLostTotal++;
+   }
+-  if (g_seenN && seenGapOver(now) && (g_seenN == kSeenMax || now - g_seenQ[0].t >= kSeenHoldMs))
++  if (g_seenN && seenGapOver(now) && (bar || g_seenN == kSeenMax || now - g_seenQ[0].t >= kSeenHoldMs))
+     seenSend(now);
+   __sync_lock_release(&g_seenLock);
++  if (barStart && g_log)
++    g_log("CarPlayMenu: HUD: 6WB warning bar observed");
+ }
+ 
+ // what still waits goes now when the gap allows: the worker every cycle (all), onData on every message (once the oldest has
+ // waited kSeenHoldMs), so a tail goes with the next message of any kind
+ void seenFlush(bool all) {
+-  if (!g_seenOn || !g_seenN)
++  if (!seenEnabled() || !g_seenN)
+     return;
+   if (__sync_lock_test_and_set(&g_seenLock, 1))
+     return;
++  seenResetIfNeeded();
+   u32 now = nowMs();
+-  if (g_seenN && seenGapOver(now) && (all || now - g_seenQ[0].t >= kSeenHoldMs))
++  if (seenEnabled() && g_seenN && seenGapOver(now) && (all || now - g_seenQ[0].t >= kSeenHoldMs))
+     seenSend(now);
+   __sync_lock_release(&g_seenLock);
+ }
+ 
+ // which messages go (onData's view of one HUDTerminal message; normal: not the send status of one of ours)
+ void seenHud(u16 src, u16 dst, u8 inst, u16 fkt, u8 op, bool normal, const u8 *d, u32 n) {
+-  if (!g_seenOn || src == g_self || !normal)
++  if (!seenEnabled() || src == g_self || !normal)
+     return;
+   bool drawing = (fkt >= 0x200 && fkt <= 0x22B) || (fkt >= 0xC03 && fkt <= 0xC09);
+   if ((op <= 8 && drawing && !isOurs(fkt, d, n)) || (fkt == 0xC01 && op == 0xC) ||
+diff --git a/src/pipplayer.cpp b/src/pipplayer.cpp
+--- a/src/pipplayer.cpp
++++ b/src/pipplayer.cpp
+@@ -452,6 +452,7 @@
+   return true;
+ }
+ bool chsProbe(unsigned w, unsigned h);
++static void chsCheckHold();
+ void chsIdle() {
+   if (!g_chs)
+     return;
+@@ -506,16 +507,19 @@
+     g_chsFollowNext = now + 500000ull;
+     chsFollow();
+   }
++  if (!g_chsTest) chsCheckHold(); // also yield a still map when no new video frames arrive
+   // the box asked here too, not only when a picture comes: parked with a still map the iPhone sends a picture now and then, and the box
+   // was never measured in such a session (issue #89: two pictures in 30 s, no "map area of the family" line, nothing fitted or saved)
+   if (g_chsClaimed && !g_chsProbed && g_chsW && g_chsH && !g_chsFitW)
+     chsProbe(g_chsW, g_chsH);
+ }
+ #include "cptest.h"
++#include "f36rev.h"
+ // librghook's guidance file: route_state 1, 5 or 6 = a route is being guided
+ bool chsGuiding() {
+   char b[512];
+-  int fd = open("/dev/shmem/carplaymenu-routeguidance", 0);
++  int fd = open("/var/iap/pps/routeguidance", 0);
++  if (fd < 0) fd = open("/dev/shmem/carplaymenu-routeguidance", 0);
+   if (fd < 0)
+     return false;
+   long n = read(fd, b, sizeof b - 1);
+@@ -530,10 +534,33 @@
+       k++;
+     if (!kKey[k]) {
+       char c = b[i + k];
+-      return c == '1' || c == '5' || c == '6';
++      return c != '0' && c != '2';
+     }
+   }
+   return false;
++}
++static bool revIdle(unsigned now) {
++  unsigned pair[2];
++  int fd = open(REV_HOLD, 0);
++  if (fd < 0) return false;
++  long n = read(fd, pair, sizeof pair);
++  close(fd);
++  return n == sizeof pair && (pair[0]^pair[1]) == REV_MAGIC && revFresh(now, pair[0], 750);
++}
++static void chsCheckHold() {
++  unsigned long long now = g_api.now_us();
++  if (now < g_chsGuideNext) return;
++  bool rev = g_chsDisplay == CHS_DISPLAY_HUD && switchOn("addon/f36-rev/a3");
++  g_chsGuideNext = now + (rev ? 250000ull : 1000000ull);
++  bool was = g_chsHold;
++  bool idle = rev && revIdle((unsigned)(now >> 10));
++  g_chsHold = (idle || switchOn("hud_video_guided")) && !chsGuiding();
++  if (g_chsHold != was)
++    logLine(g_chsHold ? "hud video: no route guidance: the map hidden" : "hud video: the map shown");
++  if (g_chsHold && g_chsClaimed) {
++    chs_release(g_chs, g_chsDisplay, CHS_AREA_MAP);
++    g_chsClaimed = false;
++  }
+ }
+ // The area's size, asked of the service (chs_bitmap_probe) from chsPicture with the picture of the moment and from chsIdle with the last
+ // one (w x h). true: another picture size is wanted (g_chsFitW / g_chsFitH, the player shrinks the next one). A picture larger than its
+@@ -654,20 +681,7 @@
+   // Map only while guiding (switch hud_video_guided, 2.0.0-beta.7): the area let go while the iPhone guides no route. The guidance is
+   // librghook's file in mm-ipod (route_state of iAP2 RouteGuidanceUpdate: 1 route set, 5 rerouting, 6 proceed to route); apps that
+   // send no route guidance (Waze may not) show no map with the switch on. Both read every second.
+-  if (g_api.now_us() >= g_chsGuideNext) {
+-    g_chsGuideNext = g_api.now_us() + 1000000ull;
+-    bool was = g_chsHold;
+-    g_chsHold = switchOn("hud_video_guided") && !chsGuiding();
+-    if (g_chsHold != was)
+-      logLine(g_chsHold ? "hud video: no route guidance: the map hidden (Map only while guiding)" : "hud video: route guidance: the map shown");
+-    if (g_chsHold && g_chsClaimed) {
+-      struct chs_bitmap e;
+-      memset(&e, 0, sizeof e);
+-      chs_bitmap(g_chs, g_chsDisplay, CHS_AREA_MAP, &e);  // pixels 0: the picture removed
+-      chs_release(g_chs, g_chsDisplay, CHS_AREA_MAP);
+-      g_chsClaimed = false;
+-    }
+-  }
++  chsCheckHold();
+   if (g_chsHold)
+     return 0;
+   g_chsExtAsked = x < 0 || y < 0;
+diff --git a/src/rgchs.c b/src/rgchs.c
+--- a/src/rgchs.c
++++ b/src/rgchs.c
+@@ -737,6 +737,7 @@
+   lk.fx_colour = (unsigned char)fx;
+   lk.fx_context = (unsigned char)(rgc_f.fx == 3);
+   lk.no_lanes = (unsigned char)(D->degrade >= 1);
++  lk.compact_6wb = (unsigned char)rgc_6wb;
+   key = rgc_fnv(2166136261u, &rgc_f, sizeof rgc_f);
+   key = rgc_fnv(key, &lk, sizeof lk);
+   key = rgc_fnv(key, &D->degrade, sizeof D->degrade);
+@@ -793,8 +794,6 @@
+     rgc_refused(d, n);
+     return;
+   }
+-  D->key = key;
+-  D->sent_ms = now ? now : 1;
+   if (n != CHS_OK && n != CHS_E_PENDING) {
+     if (!(D->said & RGC_SAID_FAIL)) {
+       char b[80];
+@@ -803,6 +802,8 @@
+     }
+     return;
+   }
++  D->key = key;
++  D->sent_ms = now ? now : 1;
+   D->drawn = 1;
+   D->count++;
+   if (rgc_verbose || !(D->said & RGC_SAID_FIRST)) {
+@@ -811,6 +812,9 @@
+     for (i = 0; i < rgc_dr.n_poly; i++)
+       eff += rgc_dr.poly[i].tone == CHS_TONE_EFFECT;  /* Grey's effect goes as the context tone: not counted */
+     D->said |= RGC_SAID_FIRST;
++    snprintf(b, sizeof b, "chs: F36.7 guidance at %u display %d draw %u type %u lanes %u polygons %u",
++             now,d,D->count,rgc_f.pic.type,rgc_f.pic.nl,rgc_dr.n_poly);
++    rg_log_line(b);
+     snprintf(b, sizeof b, "chs: drawing %u on display %d: %u polygons, %u points, %u in the effect colour, level %u, high %u, texts '%s' '%s' '%s'",
+              D->count, d, rgc_dr.n_poly, rgc_dr.n_pt, eff, rgc_f.pic.level, rgc_f.pic.high, rgc_dr.n_text > 0 ? rgc_dr.text[0].text : "",
+              rgc_dr.n_text > 1 ? rgc_dr.text[1].text : "", rgc_dr.n_text > 2 ? rgc_dr.text[2].text : "");
+@@ -873,6 +877,7 @@
+   struct rgc_look L;
+   unsigned now, nosvc_since = 0, last_send = 0, gap_since = 0, arrived_since = 0, index = 0, last_key = 0xFFFFFFFFu;
+   unsigned live_ms = 0, blink_t = 0, debug_ms = 0, cycle = RGC_CYCLE_US;
++  unsigned state_logged = ~0u;
+   int sent_active = 0, arrived_over = 0, nosvc = 0, n, d, blinking = 0, high = 0, caps_ok = 0, night = 255, slow_said = 0;
+   (void)arg;
+   rg_lower_priority(10);
+@@ -967,6 +972,12 @@
+ 
+     /* what to send */
+     st = rgchs_map(&v, have, &g);
++    if (rgc_verbose && have && state_logged != v.rs) {
++      char b[88];
++      snprintf(b,sizeof b,"chs: F36.7 route at %u state %u",now,v.rs);
++      rg_log_line(b);
++      state_logged=v.rs;
++    }
+     if (st != CHS_NAV_ARRIVED) {
+       arrived_since = 0;
+       arrived_over = 0;
+@@ -1060,6 +1071,10 @@
+       rgc_f.night = night;
+       rgc_f.fx = night == 0 && L.day >= 0 ? (unsigned)L.day : L.colour;
+       rgchs_effects(v.type, v.dist, v.step_m, L.cap, L.fill, L.blink, &level, &zone_in);
++      /* The 6WB sends the entire junction even for a colour-only change.
++       * Keep the contour and lanes stable, still updating road and distance. */
++      if (rgc_6wb && !L.pieces && !L.outline && (v.nl || v.type==4 || v.type==18 || v.type==26))
++        level=zone_in=0;
+       for (d = 0; d < CHS_DISPLAYS; d++) /* one rhythm for both displays: the slower unit's */
+         if (rgc_d[d].have_info && (rgc_d[d].claimed & CHS_KIND_DRAWING) && rgc_d[d].info.refresh_ms > phase)
+           phase = rgc_d[d].info.refresh_ms;
+diff --git a/src/rgchsdraw.cpp b/src/rgchsdraw.cpp
+--- a/src/rgchsdraw.cpp
++++ b/src/rgchsdraw.cpp
+@@ -219,21 +219,75 @@
+   return true;
+ }
+ 
++// F36.7. A 6WB accepts closed concave contours. One call per branch avoids
++// sending the overlapping pieces of each curve one at a time on MOST.
++static const Pt turnBack[] = {
++    {90,119},{90,55},{92,44},{98,35},{106,29},{117,27},{128,29},{137,35},{142,44},{144,55},
++    {144,84},{164,77},{137,119},{110,77},{130,84},{130,55},{128,48},{123,43},{117,41},
++    {111,43},{106,48},{104,55},{104,119}
++};
++static const Pt straight[] = {{-2,30},{-2,12},{-9,12},{0,1},{9,12},{2,12},{2,30}};
++static const Pt slight[] = {{-2,30},{-2,16},{3,9},{0,6},{10,2},{10,14},{7,12},{2,18},{2,30}};
++static const Pt bend[] = {{-2,30},{-2,8},{3,8},{3,2},{10,11},{3,20},{3,14},{2,14},{2,30}};
++static const Pt back[] = {{-9,30},{-9,9},{-7,4},{-3,2},{3,2},{7,5},{8,10},{8,17},{10,15},
++                          {6,26},{0,15},{4,17},{4,10},{2,7},{-3,7},{-5,10},{-5,30}};
++
++bool compactLanes(const rgd_pic *p, const rgd_look *l, const Map &m, int W, int H,
++                  u32 cap, chs_drawing *out, unsigned *res) {
++  const u32 n = p->nl < 8 ? p->nl : 8;
++  if (!n) return true;
++  int w = udiv(kLaneRight-kLaneLeft,n);
++  if (w > kLaneMaxW) w = kLaneMaxW;
++  const int x0 = 120 - (w * (int)n) / 2;
++  // Draw dim directions first, then highlighted directions over the shared stem.
++  for (int pass = 1; pass >= 0; pass--) for (u32 i=0;i<n;i++) {
++    const rg_lane &lane = p->lanes[i];
++    int angles[2]={0,0};
++    u32 count=0;
++    if (lane.hl != 1000) angles[count++]=normLane(lane.hl);
++    for (u32 j=0;j<lane.na && j<4 && count<2;j++) {
++      int a=normLane(lane.ang[j]);
++      if (!count || a!=angles[0]) angles[count++]=a;
++    }
++    if (!count) count=1;
++    for (u32 j=0;j<count;j++) {
++      bool dim = !lane.status || (j && lane.hl!=1000);
++      if (dim!=pass) continue;
++      int a=angles[j], k=laneKind(a);
++      bool flip=k==3 ? uturnDir(a,p->side==1)<0 : a<0;
++      const Pt *points=k==0 ? straight : k==1 ? slight : k==2 ? bend : back;
++      u32 size=(k==0 ? sizeof straight : k==1 ? sizeof slight : k==2 ? sizeof bend : sizeof back)/sizeof(Pt);
++      Pt xy[sizeof back / sizeof(Pt)];
++      for (u32 v=0;v<size;v++) {
++        int x=flip ? -points[v].x : points[v].x;
++        xy[v]={(s16)(x0+(int)i*w+((x+10)*(w-2)+10)/20+1), (s16)(kLaneTop+points[v].y+1)};
++      }
++      if (!emit(out,xy,size,dim,l,m,false,W,H,cap,res)) return false;
++    }
++  }
++  return true;
++}
++
+ // the whole picture; false = over the limits (out is emptied again)
+ bool build(const rgd_pic *p, const rgd_look *l, const struct chs_area_info *ai, const Map &m, bool lanes, chs_drawing *out,
+            unsigned *res) {
+   Shape &s = g_s;
+   int ang[8];
++  bool compact = l->compact_6wb && !l->pieces && !l->outline &&
++                 (ai->poly_flags & CHS_POLY_CONCAVE) && ai->poly_points >= 24;
++  bool uturn = compact && (p->type==4 || p->type==18 || p->type==26);
+   for (u32 i = 0; i < 8; i++)
+     ang[i] = p->ang[i];
+   s = shapeOf(p->type, p->angle, p->side, p->jtype, ang, p->nang < 8 ? p->nang : 8);
+-  if (p->type != 11) {  // the start marker neither fills nor blinks (hud.h)
++  if (p->type != 11 && !(compact && (p->nl || uturn))) {
+     if (p->high)
+       allTone(s, 0, 2);
+     else
+       applyFill(s, p->level > 8 ? 8 : p->level);
+   }
+-  if (lanes && p->nl) {
++  if (lanes && p->nl && compact) {
++    if (!uturn) shrinkPicture(s);
++  } else if (lanes && p->nl) {
+     Lane L[8];
+     u32 n = p->nl < 8 ? p->nl : 8;
+     for (u32 i = 0; i < n; i++) {
+@@ -252,7 +306,19 @@
+   out->n_poly = 0;
+   out->n_pt = 0;
+   bool ok = true;
+-  if (l->pieces && s.n <= cap) {  // hud_convex: the pieces as they are
++  if (uturn) {
++    Pt points[sizeof turnBack/sizeof(Pt)];
++    for (u32 i=0;i<sizeof points/sizeof(Pt);i++) {
++      int x=p->side==1 ? turnBack[i].x : 240-turnBack[i].x;
++      int y=turnBack[i].y;
++      if (lanes) {
++        x=120+(((x-120)*kLaneScale)>>4);
++        y=20+(((y-20)*kLaneScale)>>4);
++      }
++      points[i]={(s16)x,(s16)y};
++    }
++    ok=emit(out,points,sizeof points/sizeof(Pt),0,l,m,false,W,H,cap,res);
++  } else if (l->pieces && s.n <= cap) {  // hud_convex: the pieces as they are
+     for (u32 i = 0; i < s.n && ok; i++)
+       ok = emit(out, s.p[i], s.k[i], s.t[i], l, m, true, W, H, cap, res);
+   } else {
+@@ -265,6 +331,7 @@
+     for (u32 i = 0; i < g_m.n && ok; i++)
+       ok = emit(out, g_m.q[i].p, g_m.q[i].n, g_m.q[i].t, l, m, convexOnly, W, H, cap, res);
+   }
++  if (ok && compact && lanes) ok=compactLanes(p,l,m,W,H,cap,out,res);
+   if (!ok) {
+     out->n_poly = 0;
+     out->n_pt = 0;
+diff --git a/src/rgchsdraw.h b/src/rgchsdraw.h
+--- a/src/rgchsdraw.h
++++ b/src/rgchsdraw.h
+@@ -28,6 +28,7 @@
+   unsigned char fx_context; /* the effect drawn in the unit's context tone (menu Effect colour Grey, 2026-12-11) */
+   unsigned char no_lanes;  /* leave the lane strip out */
+   unsigned char outline;   /* hud_outline, only where the area offers CHS_POLY_OUTLINE: every polygon also as an outline */
++  unsigned char compact_6wb; /* F36.7: use a single contour per direction on supported 6WB terminals */
+ };
+ 
+ /* rgd_picture's result: bits */

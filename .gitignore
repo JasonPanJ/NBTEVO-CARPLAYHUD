@@ -1,0 +1,11 @@
+/.build-tools/
+/f36.7-h5-src/out/
+/f36.7-h5-clusterhud/out/f36/
+*.log
+*.zip
+*.exe
+*.so
+*.bin
+__pycache__/
+BACKUP/
+PRIVATE/
