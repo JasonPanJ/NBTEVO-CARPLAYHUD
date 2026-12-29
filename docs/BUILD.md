@@ -2,11 +2,13 @@
 
 [Project](../README.md) · [简体中文](BUILD.zh-CN.md) · [Checks](VALIDATION.md)
 
+This **6WB + NBTEVO** project is based on upstream [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1). Source paths and build filenames retain the historical `F36` identifier.
+
 The Windows build compiles the two ARMv7 shared libraries that changed relative to F36.7-H4. The other plugin change is the addon version in `addon.ini`. No vehicle, BMW libraries or SSH session are involved. The menu, route hook, video plugin and Windows installer executable are carried forward from the matching H4 package.
 
 ## Requirements and commands
 
-Tested with Python 3.14.5, Node.js 24.24.0 and the x64 UCRT archive from [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) on Windows. No Python or npm dependencies are needed. Use a clean checkout. Adjust the first path to the absolute location of the toolchain’s bin directory, which must include `clang-23.exe`. Put the two [release archives](https://github.com/JasonPanJ/nbtevo-f36-hud/releases/tag/F36.7-H5-native) in a sibling directory called `downloads` for the last command. Stop if a step fails.
+Tested with Python 3.14.5, Node.js 24.24.0 and the x64 UCRT archive from [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) on Windows. No Python or npm dependencies are needed. Use a clean checkout. Adjust the first path to the absolute location of the toolchain’s bin directory, which must include `clang-23.exe`. Put the two [release archives](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/F36.7-H5-native) in a sibling directory called `downloads` for the last command. Stop if a step fails.
 
 ```powershell
 $env:LLVM_MINGW_BIN = (Resolve-Path .build-tools/llvm-mingw-20261215-ucrt-x86_64/bin).Path

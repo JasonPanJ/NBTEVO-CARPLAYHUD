@@ -2,11 +2,13 @@
 
 [项目说明](../README.zh-CN.md) · [English](BUILD.md) · [验证记录](VALIDATION.zh-CN.md)
 
+本项目基于上游 [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1)，面向 **6WB + NBTEVO**。源码路径和构建文件名中的 `F36` 沿用历史命名。
+
 本流程在 Windows 上编译相对于 F36.7-H4 变更的两个 ARMv7 动态库。插件目录还有一项改动，即 `addon.ini` 版本号。整个过程无需车辆、BMW 库或 SSH 连接。菜单、导航钩子、视频插件和 Windows 安装器程序沿用配套 H4 版本。
 
 ## 准备与执行
 
-已验证环境为 Windows、Python 3.14.5、Node.js 24.24.0 和 [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) x64 UCRT 版。无需额外安装 Python 包或 npm 包。在干净的源码目录中执行，将第一行改成含有 `clang-23.exe` 的工具链 bin 目录路径。最后一步需要将[两个发布包](https://github.com/JasonPanJ/nbtevo-f36-hud/releases/tag/F36.7-H5-native)放到与源码目录同级的 `downloads` 目录。任一步出错请停止。
+已验证环境为 Windows、Python 3.14.5、Node.js 24.24.0 和 [LLVM-MinGW](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) x64 UCRT 版。无需额外安装 Python 包或 npm 包。在干净的源码目录中执行，将第一行改成含有 `clang-23.exe` 的工具链 bin 目录路径。最后一步需要将[两个发布包](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/F36.7-H5-native)放到与源码目录同级的 `downloads` 目录。任一步出错请停止。
 
 ```powershell
 $env:LLVM_MINGW_BIN = (Resolve-Path .build-tools/llvm-mingw-20261215-ucrt-x86_64/bin).Path

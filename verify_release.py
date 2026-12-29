@@ -30,7 +30,11 @@ def read_package(path, digest):
     manifest = files.pop('SHA256SUMS.txt')
     expected = ''.join(sha256(val).hexdigest()+'  '+name+'\n' for name,val in sorted(files.items()))
     require(manifest == expected.encode(), 'Manifest mismatch')
-    require(files['F36.7-H5.md'].rstrip() == (ROOT/'docs/INSTALL.md').read_bytes().rstrip(), 'Different instructions')
+    # The installation guide in this release predates the repository rename.
+    # Pin its exact bytes independently of subsequent edits to the online guide.
+    require(sha256(files['F36.7-H5.md']).hexdigest() ==
+            'fed174afdd31ad0c439cd47aaa3332263db4b6064c6b93c69189fc5abb8936d5',
+            'Different instructions')
     return files
 
 

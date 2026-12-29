@@ -1,12 +1,14 @@
-# F36.7-H5-native · H4 原生箭头与 H5 HUD Plus
+# NBTEVO-CARPLAYHUD · 6WB + NBTEVO
 
 [English](README.md) · 简体中文 · [构建说明](docs/BUILD.zh-CN.md) · [验证记录](docs/VALIDATION.zh-CN.md)
 
-基于 [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) 2.0.0-rc.1 的实验性改版，适配目标为配备 **NBT Evo、6WB 仪表及挡风玻璃 HUD 的 2019 款 BMW F36**。
+基于上游 [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1)，面向配备 **6WB 全液晶仪表、NBT Evo 主机及原厂挡风玻璃 HUD** 的 BMW 车辆。H5 Native 保留 H4 原生 CarPlay 导航箭头，非导航时可显示 HUD Plus 挡位与转速。
+
+现有[实车记录与固件版本](docs/VALIDATION.zh-CN.md)来自一辆 2019 款 F36，其他车型和固件组合尚待验证。`F36.7` 是已有构建编号。配套升级包只接受匹配的定制 H4 安装。
 
 **原 H5 已用 `05-Use-H4-Arrows.cmd` 切回原生箭头的车辆，无需重装。** 原 H5 导航位图在实车上持续叠图。测试车已切回 H4 原生箭头，保留 H5 HUD Plus。公开版将这一组合固定在服务中。新安装包尚未实车验证。
 
-[配套下载与校验值](https://github.com/JasonPanJ/nbtevo-f36-hud/releases/tag/F36.7-H5-native) · [安装与回退](docs/INSTALL.md) · [车机端改动](integration/rc1-host.patch)
+[配套下载与校验值](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/F36.7-H5-native) · [安装与回退](docs/INSTALL.md) · [车机端改动](integration/rc1-host.patch)
 
 ## 主要变化
 
@@ -39,6 +41,6 @@
 
 停车时检查首个转向、车道、路名及结束导航后的清图效果。正常用车中如遇原厂预警，请留意提示是否清晰、结束后是否恢复当前指引。如显示影响原厂信息识别，请安全停车后停用相关功能或回退。
 
-反馈时请区分「原 H5 切回原生箭头」和「H5-native」，注明布局及实际看到的现象。请勿公开原始日志、备份、登录凭据、车辆标识或路线细节。仅凭显示回执无法确定驾驶者看到画面的时间。
+反馈时请注明车型、6WB 与 NBT Evo 固件版本，并区分「原 H5 切回原生箭头」和「H5-native」，注明布局及实际看到的现象。请勿公开原始日志、备份、登录凭据、车辆标识或路线细节。仅凭显示回执无法确定驾驶者看到画面的时间。
 
 H5-native 基于 [clusterhud-service](https://github.com/st1ng/clusterhud-service) 0.5.21 和 [HUD Plus](https://github.com/LeongKY/HUD-Plus/tree/v1.0.9) 1.0.9。请保留各组件适用的许可及声明，包括上游 PolyForm Noncommercial 条款及 Mapbox 图形署名。

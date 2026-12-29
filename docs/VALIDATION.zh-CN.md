@@ -1,8 +1,22 @@
-# F36.7-H5-native 验证记录
+# NBTEVO-CARPLAYHUD · H5 Native 验证记录
 
 [项目与安装说明](../README.zh-CN.md) · [构建说明](BUILD.zh-CN.md) · [English](VALIDATION.md)
 
-## 一辆配备 NBT Evo 和 6WB 的 2019 款 F36 的实测记录
+## 6WB + NBTEVO 实测配置
+
+项目基于上游 [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1)（[提交 `3351152`](https://github.com/st1ng/nbtevo-carplay-advanced/commit/3351152ff998bb1462a4e81aaaca3c0340f02262)）。下表为一辆 2019 款 F36 的已保存车辆软件清单。仅列测试配置，其他车型和固件组合仍需独立验证。
+
+| 部件 | 应用固件（SWFL） | 引导程序（BTLD） |
+|---|---|---|
+| 6WB 仪表 · `DKOMBI` (0x60) | `007.003.005` · 5 个模块 | `00003E56` · `007.003.000` |
+| NBT Evo · `HU_NBT2` (0x63) | `007.047.001` · 10 个模块 | `00001FFD` · `007.047.001` |
+
+- DKOMBI SWFL – `00003E5A`, `00003E5B`, `00003E5C`, `00003E5D`, `00003E5E`
+- HU_NBT2 SWFL – `00002718`, `00002719`, `0000271A`, `0000271C`, `0000271E`, `0000271F`, `00002720`, `00002721`, `00002722`, `00002727`
+
+安装备份记录的主机 HMI 版本为 `NBTevo_ID5_2211_Release ID5_2211-490-2222A Build 13`。SWFL 表示应用固件，BTLD 表示引导程序，两者与 CAFD 编码数据版本分开记录。
+
+## 实测与待验证事项
 
 | 版本 | 观察结果 |
 |---|---|

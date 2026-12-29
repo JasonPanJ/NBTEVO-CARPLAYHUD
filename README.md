@@ -1,12 +1,14 @@
-# F36.7-H5-native · H4 arrows and H5 HUD Plus
+# NBTEVO-CARPLAYHUD · 6WB + NBTEVO
 
 English · [简体中文](README.zh-CN.md) · [Build](docs/BUILD.md) · [Validation](docs/VALIDATION.md)
 
-An experimental adaptation of [nbtevo-carplay-advanced](https://github.com/st1ng/nbtevo-carplay-advanced) 2.0.0-rc.1 for a **2019 BMW F36 with NBT Evo, a 6WB instrument cluster and a windshield HUD**.
+Based on upstream [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1). Designed for BMW vehicles with a **6WB digital cluster, an NBT Evo head unit and a factory windshield HUD**. H5 Native retains H4 native CarPlay turn arrows and shows HUD Plus gear and RPM information when navigation is idle.
 
-**Already switched the original H5 to native arrows with `05-Use-H4-Arrows.cmd`? No reinstall is needed.** The original H5 bitmap guidance repeatedly overlapped on the test vehicle. The tester switched back to H4 arrows while keeping H5 HUD Plus. This release fixes the service to that configuration. The new packages have not yet been tested on the car.
+[Vehicle observations and firmware versions](docs/VALIDATION.md) come from one 2019 F36. Other models and firmware combinations remain unverified. `F36.7` is the existing build identifier. The paired upgrade requires a matching custom H4 installation.
 
-[Release & checksums](https://github.com/JasonPanJ/nbtevo-f36-hud/releases/tag/F36.7-H5-native) · [Installation and recovery](docs/INSTALL.md) · [Host integration](integration/rc1-host.patch)
+**Already switched the original H5 to native arrows with `05-Use-H4-Arrows.cmd`? No reinstall is needed.** The original H5 bitmap guidance repeatedly overlapped on the test vehicle. The tester switched back to H4 arrows while keeping H5 HUD Plus. This release uses that configuration for all arrow-mode sessions. The new packages have not yet been tested on the car.
+
+[Release & checksums](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/F36.7-H5-native) · [Installation and recovery](docs/INSTALL.md) · [Host integration](integration/rc1-host.patch)
 
 ## What changes
 
@@ -39,6 +41,6 @@ Both use `--hud --cluster chs`. A full rollback restores H4 programs. Settings m
 
 Check the first turn, lane guidance, street names and clearing at route end while parked. If a warning occurs naturally, note whether it remains legible and whether current guidance returns. If the display obscures factory information, stop safely and disable the feature or roll back.
 
-For a report, distinguish original H5 with native arrows from H5-native. Include the layout and observed behavior. Keep raw logs, backups, credentials, vehicle identifiers and route details private. Display acknowledgements alone cannot establish when a driver saw a frame.
+For a report, distinguish original H5 with native arrows from H5-native. Include the vehicle model, 6WB and NBT Evo firmware versions, HUD Plus layout and observed behavior. Keep raw logs, backups, credentials, vehicle identifiers and route details private. Display acknowledgements alone cannot establish when a driver saw a frame.
 
 H5-native builds on [clusterhud-service](https://github.com/st1ng/clusterhud-service) 0.5.21 and [HUD Plus](https://github.com/LeongKY/HUD-Plus/tree/v1.0.9) 1.0.9. Preserve the applicable licenses and notices, including the upstream PolyForm Noncommercial terms and Mapbox artwork attribution.

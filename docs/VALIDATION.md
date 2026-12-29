@@ -1,8 +1,22 @@
-# F36.7-H5-native validation
+# NBTEVO-CARPLAYHUD · H5 Native validation
 
 [Project and installation](../README.md) · [Build](BUILD.md) · [简体中文](VALIDATION.zh-CN.md)
 
-## In-car observations on one 2019 F36 with NBT Evo and 6WB
+## 6WB + NBTEVO test configuration
+
+This project is based on upstream [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1) ([commit `3351152`](https://github.com/st1ng/nbtevo-carplay-advanced/commit/3351152ff998bb1462a4e81aaaca3c0340f02262)). The saved vehicle software inventory below describes one 2019 F36. Other models and firmware combinations need independent verification.
+
+| Component | Application firmware (SWFL) | Bootloader (BTLD) |
+|---|---|---|
+| 6WB cluster · `DKOMBI` (0x60) | `007.003.005` · 5 modules | `00003E56` · `007.003.000` |
+| NBT Evo · `HU_NBT2` (0x63) | `007.047.001` · 10 modules | `00001FFD` · `007.047.001` |
+
+- DKOMBI SWFL – `00003E5A`, `00003E5B`, `00003E5C`, `00003E5D`, `00003E5E`
+- HU_NBT2 SWFL – `00002718`, `00002719`, `0000271A`, `0000271C`, `0000271E`, `0000271F`, `00002720`, `00002721`, `00002722`, `00002727`
+
+The head unit installation backup reports HMI build `NBTevo_ID5_2211_Release ID5_2211-490-2222A Build 13`. The SWFL and BTLD columns identify application and bootloader versions respectively. CAFD coding data is separate.
+
+## Vehicle observations and open checks
 
 | Build | Observation |
 |---|---|
