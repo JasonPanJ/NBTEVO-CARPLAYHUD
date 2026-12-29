@@ -1,46 +1,30 @@
-# NBTEVO-CARPLAYHUD · 6WB + NBTEVO
+# NBTEVO-CARPLAYHUD H5 · 6WB + NBTEVO
 
-[English](README.md) · 简体中文 · [构建说明](docs/BUILD.zh-CN.md) · [验证记录](docs/VALIDATION.zh-CN.md)
+[English](README.md) · 简体中文 · [下载 H5](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/H5) · [安装说明](docs/INSTALL.md#中文) · [实测记录](docs/VALIDATION.zh-CN.md) · [构建说明](docs/BUILD.zh-CN.md)
 
-基于上游 [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1)，面向配备 **6WB 全液晶仪表、NBT Evo 主机及原厂挡风玻璃 HUD** 的 BMW 车辆。H5 Native 保留 H4 原生 CarPlay 导航箭头，非导航时可显示 HUD Plus 挡位与转速。
+H5 是本项目首个公开发行版，基于上游 [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1) 集成 HUD Plus，面向配备 **6WB 液晶仪表、NBT Evo 主机和原厂挡风玻璃 HUD** 的宝马车辆。实测来自一辆 2019 款 F36，[固件清单](docs/VALIDATION.zh-CN.md)仅描述该车。其他车型和固件组合尚未验证。
 
-现有[实车记录与固件版本](docs/VALIDATION.zh-CN.md)来自一辆 2019 款 F36，其他车型和固件组合尚待验证。`F36.7` 是已有构建编号。配套升级包只接受匹配的定制 H4 安装。
+## 显示效果
 
-**原 H5 已用 `05-Use-H4-Arrows.cmd` 切回原生箭头的车辆，无需重装。** 原 H5 导航位图在实车上持续叠图。测试车已切回 H4 原生箭头，保留 H5 HUD Plus。公开版将这一组合固定在服务中。新安装包尚未实车验证。
+- **CarPlay 导航中**，在 HUD 菜单选择「箭头」。H5 固定使用原生箭头。测试中导航位图反复出现严重叠图，正式版已移除这条绘制路径。Full HUD 地图视频独立运行，本版未解决 Apple 地图缩放和画面闪烁问题。
+- **非导航时**，在 HUD Plus 中勾选「非导航时显示」。可切换完整转速表、仅挡位和驾驶模式、数字转速与分段换挡灯。夜间、SPORT、SPORT+ 统一使用深琥珀色（`#FC4400`），保留日间白色、ECO 蓝色和独立换挡灯颜色。
 
-[配套下载与校验值](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/F36.7-H5-native) · [安装与回退](docs/INSTALL.md) · [车机端改动](integration/rc1-host.patch)
+![HUD Plus 三种布局的日间及夜间预览](docs/hud-plus.png)
 
-## 主要变化
+**已知问题**　原厂预警仍可能叠在原生导航指引上。两次记录中，服务解除保护后立即请求重绘，文字回执分别在 2.76 秒和 3.12 秒后到达。若原厂信息难以辨认，请安全停车后停用。HUD Plus 读取的数据更新了，换挡和转速变化到实际投影的延迟仍需测量。
 
-**CarPlay 指引。** 在车机中选择 **HUD → 箭头**。公开版在此模式下只使用 H4 原生矢量箭头，忽略已保存的位图偏好。实测失败的导航位图方案和切换脚本均不随本版发布。仪表、Full HUD 地图及 Apple 地图缩放逻辑沿用 H4。
+## 从上游原版 RC1 升级
 
-**原厂预警仍需验证。** H4 实测时 HUD Plus 能正常让位给原厂预警，但预警与 CarPlay 指引仍可能叠图。H5-native 还需检查预警是否完整可见、结束后能否恢复当前内容。
+新版 Windows 安装流程仅通过离线测试。升级前须已安装**上游原版 2.0.0 RC1 的 HUD 模式**，并使用配套的原版 clusterhud 服务。兼容初装时只指定 `--hud` 的匹配配置。请勿覆盖内部测试版或绕过预检。
 
-**HUD Plus 沿用 H5。** 勾选「非导航时显示」，可选择完整转速表、仅显示挡位和驾驶模式，或数字转速和换挡灯。H5 根据车辆数据到达时间调整采样，发送画面时更频繁地检查显示回执。普通夜间、SPORT 和 SPORT+ 共用深琥珀主色（`#FC4400`），保留普通日间白色、ECO 蓝色及独立换挡灯配色。
+1. 阅读[安装及回退说明](docs/INSTALL.md#中文)，保留安装和车辆设置备份。停车，保持供电稳定并结束两套导航。
+2. 在 [H5 发行页](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/H5)下载 `NBTEVO-CARPLAYHUD-H5.zip` 和 `SHA256SUMS.txt`。核对校验值后，将 ZIP 完整解压至空目录。
+3. 运行 `01-Precheck.cmd`。预检通过后在同一目录运行 `02-Install-HUD.cmd`，按提示重启，再运行 `03-HUD-Status.cmd` 检查状态。
 
-![HUD Plus 三种布局预览，上排日间，下排夜间](docs/hud-plus.png)
+如需回退，按[回退说明](docs/INSTALL.md#回退到上游项目)返回[上游项目](https://github.com/st1ng/nbtevo-carplay-advanced#install)。本次只发布一个安装包。
 
-## 使用配套 Windows 安装包
+## 源码与反馈
 
-新配套包仅适用于**匹配的定制 F36.7-H4 与 F36.7-H5-native 之间的升级和回退**。**请勿在原 H5 上直接使用这两个包。** 原 H5 请保留其原配回退包。原版 RC1 及其他版本不适用此流程。GitHub 源码压缩包无法直接用于安装。
+[构建说明](docs/BUILD.zh-CN.md)介绍两个 ARM 动态库和 [RC1 车机端改动](integration/rc1-host.patch)。反馈问题时请注明固件版本、布局、日夜模式、事件顺序和估计延迟。请勿公开原始日志、密码、车辆标识或路线。
 
-新目录名带有 native，车机安装记录与原 H5 相同。请将 `F36.7-H5-native` 标签对应的完整升级包和回退包与旧包分开存放。
-
-1. 停车，保持供电和 ENET 连接稳定，保留 FSC、车辆编码和已有安装备份。结束原厂及 CarPlay 导航，暂时取消「非导航时显示」，退出设置。
-2. 将两个包分别解压到独立目录。在所选目录运行 `01-Precheck.cmd`。预检会上传临时文件并核对显示服务。出现错误或版本不符时请停止。
-3. 从同一目录运行下表中的第二步脚本。按提示重启，运行 `03-HUD-Status.cmd` 核对目标版本。按需重新开启 HUD Plus。
-
-| 方向 | 安装包目录 | 第二步脚本 |
-|---|---|---|
-| H4 → H5-native | `F36-HUD-rc1-f36.7-H5-native` | `02-Install-HUD.cmd` |
-| H5-native → H4 | `F36-HUD-f36.7-H5-native-to-f36.7-H4` | `02-Restore-H4.cmd` |
-
-两个方向均使用 `--hud --cluster chs`。完整回退会恢复 H4 程序，部分设置可能保留。
-
-## 测试与贡献
-
-停车时检查首个转向、车道、路名及结束导航后的清图效果。正常用车中如遇原厂预警，请留意提示是否清晰、结束后是否恢复当前指引。如显示影响原厂信息识别，请安全停车后停用相关功能或回退。
-
-反馈时请注明车型、6WB 与 NBT Evo 固件版本，并区分「原 H5 切回原生箭头」和「H5-native」，注明布局及实际看到的现象。请勿公开原始日志、备份、登录凭据、车辆标识或路线细节。仅凭显示回执无法确定驾驶者看到画面的时间。
-
-H5-native 基于 [clusterhud-service](https://github.com/st1ng/clusterhud-service) 0.5.21 和 [HUD Plus](https://github.com/LeongKY/HUD-Plus/tree/v1.0.9) 1.0.9。请保留各组件适用的许可及声明，包括上游 PolyForm Noncommercial 条款及 Mapbox 图形署名。
+本项目使用 [clusterhud-service 0.5.21](https://github.com/st1ng/clusterhud-service/tree/v0.5.21) 和 [HUD Plus 1.0.9](https://github.com/LeongKY/HUD-Plus/tree/v1.0.9)。请保留[适用许可和声明](docs/BUILD.zh-CN.md#来源与许可)，包括上游 PolyForm Noncommercial 条款及 Mapbox 署名。

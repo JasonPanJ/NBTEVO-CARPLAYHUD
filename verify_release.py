@@ -1,15 +1,16 @@
-"""Offline integrity checks for the F36.7-H5-native release and local ARM builds."""
-from pathlib import Path
+"""Offline integrity checks for the H5 release and its two locally built ARM binaries."""
 from hashlib import sha256
+from pathlib import Path
 from zipfile import ZipFile
 import argparse
 
 
 ROOT = Path(__file__).resolve().parent
+NAME = 'NBTEVO-CARPLAYHUD-H5'
 SERVICE = 'plugin/libclusterhud-svc.so'
 PEER = 'plugin/f36-peer.bin'
 ADDON = 'plugin/addons/f36-rev/addon.so'
-INI = 'plugin/addons/f36-rev/addon.ini'
+STOCK = '27cc1880434aa2e8c1e9e562f29c3f32276c790179b052071329d9262356cf65'
 
 
 def require(ok, reason):
@@ -17,54 +18,44 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
-def read_package(path, digest):
-    require(sha256(path.read_bytes()).hexdigest() == digest, path.name)
+def verify(path):
+    expected = (ROOT / 'SHA256SUMS.txt').read_text(encoding='ascii').strip()
+    require(sha256(path.read_bytes()).hexdigest() + '  ' + path.name == expected, 'Archive SHA-256')
     with ZipFile(path) as z:
-        require(z.testzip() is None, 'CRC mismatch')
+        require(z.testzip() is None, 'Archive CRC')
         files = {}
         for name in z.namelist():
-            prefix, _, key = name.partition('/')
-            require(prefix == path.stem and key and key not in files, 'Unexpected entry')
+            folder, _, key = name.partition('/')
+            require(folder == NAME and key and key not in files, 'Unexpected entry')
+            require(not set(key.split('/')) & {'', '.', '..', 'BACKUP', 'PRIVATE'}, 'Unexpected path')
             files[key] = z.read(name)
     require(len(files) == 43, 'Unexpected file count')
-    manifest = files.pop('SHA256SUMS.txt')
-    expected = ''.join(sha256(val).hexdigest()+'  '+name+'\n' for name,val in sorted(files.items()))
-    require(manifest == expected.encode(), 'Manifest mismatch')
-    # The installation guide in this release predates the repository rename.
-    # Pin its exact bytes independently of subsequent edits to the online guide.
-    require(sha256(files['F36.7-H5.md']).hexdigest() ==
-            'fed174afdd31ad0c439cd47aaa3332263db4b6064c6b93c69189fc5abb8936d5',
-            'Different instructions')
+    sums = files.pop('SHA256SUMS.txt')
+    expected = ''.join(sha256(value).hexdigest() + '  ' + key + '\n' for key, value in sorted(files.items()))
+    require(sums == expected.encode(), 'Per-file digest mismatch')
+    require(files['INSTALL.md'] == (ROOT / 'docs/INSTALL.md').read_bytes(), 'Installation guide mismatch')
+    require(sha256(files[PEER]).hexdigest() == STOCK, 'Different upstream RC1 service')
+    require(STOCK.encode() in files['carplay-advanced.sh'], 'Missing RC1 pin')
+    require(b'native H4 arrows' in files[SERVICE] and b'hud_f36_h5_native' not in files[SERVICE],
+            'Unexpected guidance renderer')
+    require(b'F36.7-H5 live HUD' in files[ADDON], 'Unexpected HUD Plus addon')
+    for p in (ROOT / 'installer/upgrade').iterdir():
+        if p.is_file() and p.suffix in ('.sh', '.cmd'):
+            require(files[p.name].replace(b'\r\n', b'\n') == p.read_bytes().replace(b'\r\n', b'\n'), p.name)
     return files
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('directory', type=Path, help='folder containing both release ZIPs')
-    parser.add_argument('--built', action='store_true', help='compare rebuilt ARM binaries too')
+    parser.add_argument('directory', type=Path, help='folder containing NBTEVO-CARPLAYHUD-H5.zip')
+    parser.add_argument('--built', action='store_true', help='compare locally built ARM binaries too')
     args = parser.parse_args()
-    archives = {}
-    for row in (ROOT/'SHA256SUMS.txt').read_text().splitlines():
-        digest, filename = row.split('  ')
-        direction = 'rollback' if '-to-' in filename else 'upgrade'
-        files = read_package(args.directory/filename, digest)
-        for p in (ROOT/'installer'/direction).iterdir():
-            if p.is_file() and p.suffix in ('.cmd','.sh'):
-                require(files[p.name].replace(b'\r\n', b'\n') == p.read_bytes().replace(b'\r\n', b'\n'), p.name)
-        archives[direction] = files
-    up, down = archives['upgrade'], archives['rollback']
-    require(up[PEER] == down[SERVICE] and down[PEER] == up[SERVICE], 'Unexpected service pair')
-    installed = {k for k in up if k.startswith('plugin/') and k != PEER}
-    require(len(installed) == 22, 'Installed file count')
-    require({k for k in installed if up[k] != down[k]} == {SERVICE, ADDON, INI}, 'Unexpected plugin change')
-    require(b'native H4 arrows' in up[SERVICE] and b'hud_f36_h5_native' not in up[SERVICE], 'Wrong H5 service')
-    require(b'F36.7-H4 6WB display arbitration' in down[SERVICE], 'Wrong H4 service')
+    files = verify(args.directory / (NAME + '.zip'))
+    print('PASS H5 archive, manifest, upstream RC1 service, native arrows and installer files')
     if args.built:
-        require(up[SERVICE] == (ROOT/'f36.7-h5-clusterhud/out/f36/libclusterhud-svc.so').read_bytes(), SERVICE)
-        require(up[ADDON] == (ROOT/'f36.7-h5-src/out/addon.so').read_bytes(), ADDON)
-    print('PASS H5 Native ZIPs, per-file digests, paired services, installed file delta and scripts')
-    if args.built:
-        print('PASS locally built H5 service and addon are byte-identical to the release')
+        require(files[SERVICE] == (ROOT / 'f36.7-h5-clusterhud/out/f36/libclusterhud-svc.so').read_bytes(), SERVICE)
+        require(files[ADDON] == (ROOT / 'f36.7-h5-src/out/addon.so').read_bytes(), ADDON)
+        print('PASS both ARM binaries are byte-identical to the release')
 
 
 if __name__ == '__main__':

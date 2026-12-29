@@ -1,46 +1,30 @@
-# NBTEVO-CARPLAYHUD · 6WB + NBTEVO
+# NBTEVO-CARPLAYHUD H5 · 6WB + NBTEVO
 
-English · [简体中文](README.zh-CN.md) · [Build](docs/BUILD.md) · [Validation](docs/VALIDATION.md)
+English · [简体中文](README.zh-CN.md) · [Download H5](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/H5) · [Installation](docs/INSTALL.md) · [Field results](docs/VALIDATION.md) · [Build](docs/BUILD.md)
 
-Based on upstream [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1). Designed for BMW vehicles with a **6WB digital cluster, an NBT Evo head unit and a factory windshield HUD**. H5 Native retains H4 native CarPlay turn arrows and shows HUD Plus gear and RPM information when navigation is idle.
+H5 is the first public release of this independent project. It adds HUD Plus to [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1) for BMWs with a **6WB digital cluster, NBT Evo head unit and factory windshield HUD**. Field observations come from one 2019 F36. [Firmware details](docs/VALIDATION.md) describe that vehicle only. Compatibility with other combinations remains unverified.
 
-[Vehicle observations and firmware versions](docs/VALIDATION.md) come from one 2019 F36. Other models and firmware combinations remain unverified. `F36.7` is the existing build identifier. The paired upgrade requires a matching custom H4 installation.
+## What appears on the HUD
 
-**Already switched the original H5 to native arrows with `05-Use-H4-Arrows.cmd`? No reinstall is needed.** The original H5 bitmap guidance repeatedly overlapped on the test vehicle. The tester switched back to H4 arrows while keeping H5 HUD Plus. This release uses that configuration for all arrow-mode sessions. The new packages have not yet been tested on the car.
+- **During CarPlay navigation**, choose **Turn-by-turn arrows**. H5 uses native arrows for every session. An experimental bitmap renderer repeatedly left overlapping directions on the windshield and has been removed from turn guidance. Full HUD video remains separate. H5 does not address Apple Maps zoom or map flicker.
+- **Between routes**, enable **Show when not navigating** in HUD Plus. Choose the full tachometer, compact gear and drive mode, or digital RPM with shift lights. Night, SPORT and SPORT+ share deep amber (`#FC4400`). Daytime white, ECO blue and the separate shift lights remain.
 
-[Release & checksums](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/F36.7-H5-native) · [Installation and recovery](docs/INSTALL.md) · [Host integration](integration/rc1-host.patch)
+![HUD Plus layout previews in day and night colors](docs/hud-plus.png)
 
-## What changes
+**Known limitation.** A factory warning can still overlap native guidance. In two recorded events the service requested a redraw as soon as it released the HUD, but text acknowledgements arrived 2.76 and 3.12 seconds later. If factory information is obscured, stop safely and disable the feature. HUD Plus reads fresher data. Visible gear and RPM latency still needs measurement.
 
-**CarPlay guidance.** Select **HUD → Turn-by-turn arrows**. The public service uses only H4 native vector arrows for this mode. It ignores saved bitmap preferences. The failed bitmap experiment and the renderer switch scripts are excluded from this release. The instrument cluster, Full HUD map and Apple Maps zoom behavior retain the H4 implementation.
+## Upgrade from stock RC1
 
-**Factory warnings still need verification.** On H4, HUD Plus yielded to factory warnings, but warnings could still overlap CarPlay directions. Check both visibility and recovery on H5-native.
+The new Windows installer has passed offline tests only. It requires the **original upstream 2.0.0 RC1 HUD-only installation** with the matching clusterhud service. It accepts the original `--hud` configuration for a compatible cluster. Do not install over a private test build or bypass a failed check.
 
-**HUD Plus is unchanged from H5.** Enable **Show when not navigating** to choose a full tachometer, gear and drive mode only, or digital RPM with shift lights. H5 adjusts sampling to the arrival of vehicle data and checks display replies more frequently while sending frames. Night, SPORT and SPORT+ share deep amber (`#FC4400`). Standard daytime white, ECO blue and the separate shift lights remain.
+1. Read [Installation and return to upstream](docs/INSTALL.md). Back up the installation and vehicle settings. Park, maintain stable power and end both navigation sessions.
+2. Download `NBTEVO-CARPLAYHUD-H5.zip` and `SHA256SUMS.txt` from the [H5 release](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/H5). Verify the digest and extract the entire ZIP to an empty directory.
+3. Run `01-Precheck.cmd`. Only after it succeeds, run `02-Install-HUD.cmd` from the same folder. Follow the restart prompt and check `03-HUD-Status.cmd`.
 
-![HUD Plus layout previews with daylight above and night below](docs/hud-plus.png)
+For recovery, follow the [return instructions](docs/INSTALL.md#return-to-upstream) and the [upstream project](https://github.com/st1ng/nbtevo-carplay-advanced#install). The release has one installer.
 
-## Using the paired Windows packages
+## Source and reports
 
-Use the new pair only for **matching custom F36.7-H4 ↔ F36.7-H5-native**. **Do not install either package directly over the original H5.** For that build, keep its own rollback package. Stock RC1 and other builds are outside this upgrade path. A GitHub source archive cannot serve as an installer.
+[Build notes](docs/BUILD.md) cover the two ARM libraries and the [RC1 host changes](integration/rc1-host.patch). When reporting a problem, include firmware versions, layout, lighting, event order and estimated delay. Remove personal data, credentials, logs and route information.
 
-The new folders include “-native”. The install record is shared with original H5. Keep the complete pair from the `F36.7-H5-native` tag separate from older packages.
-
-1. Park, maintain stable power and ENET, and retain your FSC, coding and installation backups. End both navigation sessions, disable **Show when not navigating** temporarily and exit settings.
-2. Extract each package separately. Run `01-Precheck.cmd` in the selected folder. It uploads temporary files and checks the service. Stop on any error or version mismatch.
-3. Run the second script from that same folder. Follow the reboot prompt, then run `03-HUD-Status.cmd` and verify the target version. Re-enable HUD Plus if desired.
-
-| Direction | Package folder | Second script |
-|---|---|---|
-| H4 → H5-native | `F36-HUD-rc1-f36.7-H5-native` | `02-Install-HUD.cmd` |
-| H5-native → H4 | `F36-HUD-f36.7-H5-native-to-f36.7-H4` | `02-Restore-H4.cmd` |
-
-Both use `--hud --cluster chs`. A full rollback restores H4 programs. Settings may persist.
-
-## Testing and contributions
-
-Check the first turn, lane guidance, street names and clearing at route end while parked. If a warning occurs naturally, note whether it remains legible and whether current guidance returns. If the display obscures factory information, stop safely and disable the feature or roll back.
-
-For a report, distinguish original H5 with native arrows from H5-native. Include the vehicle model, 6WB and NBT Evo firmware versions, HUD Plus layout and observed behavior. Keep raw logs, backups, credentials, vehicle identifiers and route details private. Display acknowledgements alone cannot establish when a driver saw a frame.
-
-H5-native builds on [clusterhud-service](https://github.com/st1ng/clusterhud-service) 0.5.21 and [HUD Plus](https://github.com/LeongKY/HUD-Plus/tree/v1.0.9) 1.0.9. Preserve the applicable licenses and notices, including the upstream PolyForm Noncommercial terms and Mapbox artwork attribution.
+Built on [clusterhud-service 0.5.21](https://github.com/st1ng/clusterhud-service/tree/v0.5.21) and [HUD Plus 1.0.9](https://github.com/LeongKY/HUD-Plus/tree/v1.0.9). Retain the applicable [licenses and notices](docs/BUILD.md#attribution), including the upstream PolyForm Noncommercial terms and Mapbox attribution.

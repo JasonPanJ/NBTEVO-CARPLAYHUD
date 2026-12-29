@@ -1,4 +1,4 @@
-# NBTEVO-CARPLAYHUD · H5 Native validation
+# NBTEVO-CARPLAYHUD · H5 validation
 
 [Project and installation](../README.md) · [Build](BUILD.md) · [简体中文](VALIDATION.zh-CN.md)
 
@@ -16,49 +16,37 @@ This project is based on upstream [nbtevo-carplay-advanced **2.0.0-rc.1**](https
 
 The head unit installation backup reports HMI build `NBTevo_ID5_2211_Release ID5_2211-490-2222A Build 13`. The SWFL and BTLD columns identify application and bootloader versions respectively. CAFD coding data is separate.
 
-## Vehicle observations and open checks
+## What happened on the windshield
 
-| Build | Observation |
-|---|---|
-| H4 | HUD Plus yielded to factory warnings. Warnings could still overlap CarPlay guidance. Gear and RPM changes appeared slightly behind the cluster. |
-| Original H5 | **Bitmap guidance failed.** Images repeatedly overlapped. The tester used the original `05-Use-H4-Arrows.cmd` to restore H4 native arrows while retaining H5 HUD Plus. No reinstall is needed on that configuration. |
-| F36.7-H5-native | The public service uses H4 vector arrows only and ignores any saved bitmap preference. HUD Plus is unchanged from H5. The new packages still need in-car validation. The warning overlap issue remains open. |
+In the development build, bitmap turn guidance repeatedly overlapped earlier content. The tester restored native arrows while keeping H5 HUD Plus. The [first H5 release](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/H5) uses that combination and removes the bitmap turn renderer. The new stock RC1 to H5 installer has only been tested offline. The traces below were captured before repackaging.
 
-## Offline verification of the public build
+### Factory warnings and recovery
 
-H5-native was rebuilt with the H4 guidance path. The ARM service matched H4's 311 dynamic symbols. The HUD Plus addon matched the original H5 binary byte for byte. Host tests passed 108 stale drawing checks, 380 H4 handoff and drawing checks, 640 6WB checks, 1,303 MOST checks, 46 handle checks and the capability notification test. The HUD Plus sampling, color and layout tests below were rerun with the same results.
+Three exports contained nine distinct factory HUD takeovers, each followed by a resume. Only two matched the service's warning heuristic (two C07 requests from the same external client). The messages do not identify a specific camera or warning type. Six earlier events predate the retained service trace. One other 6.40 s takeover during bitmap navigation had no matching warning signature.
 
-The two new 43-file ZIPs passed simulated Windows staging, service replacement, mixed-file rejection and rollback. The 22 installed plugin files in the rollback match H4. The peer file is for comparison only. The old bitmap setting cannot activate a navigation bitmap in this build.
+| Native guidance event | Protected period | Release after last 210 | Redraw request after release | 20E acknowledgement after release | Text acknowledgement after release |
+|---|---:|---:|---:|---:|---:|
+| A | 10.77 s | 1.41 s | 0 ms | 1.82 s | 2.76 s |
+| B | 23.55 s | 1.41 s | 0 ms | 2.34 s | 3.12 s |
 
-## Earlier offline results for the original H5
+During both periods, the trace shows no new full guidance draw or 20E swap. One late 21D in the second period could have been in flight. The service avoids clearing the shared area while BMW owns it to protect the warning. Prior content can remain visible. Recovery began immediately after release, but the first text replies came 4.17 and 4.53 s after the last 210. Neither the last 210 nor an acknowledgement establishes the exact moment a warning disappeared from the glass. Overlap and delayed recovery remain open.
 
-The following results apply to the original H5 and its original rollback package only. The simulated transport missed the overlap observed on the windshield. We excluded bitmap guidance and the switch scripts from H5-native.
+### HUD Plus timing
 
-| Area | What passed |
-|---|---|
-| Rejected bitmap prototype | The original simulator passed 252 MOST frames and 26,495 checks, including factory takeover and recovery. |
-| HUD Plus | 43 warning simulations, 46,200 pairs of adjacent RPM values and 5,115 encoded 6WB frames passed. Color checks covered normal day and night, SPORT, SPORT+, ECO and the separate shift lights. |
-| Build and recovery | The ARM service retained all 311 dynamic symbols checked against the original interface. Windows simulations covered precheck, upgrade, mismatched versions, rollback and repeat runs. All 22 installed plugin files in the rollback package matched the H4 baseline byte for byte. |
+The table compares deduplicated data from four earlier exports and three H5 exports. The driving conditions and display activity were not controlled.
 
-### What the timing test measures
+| Median measured interval | Earlier baseline | H5 | Observations per group |
+|---|---:|---:|---:|
+| Maximum sample age per roughly 5 s window | 99 ms | 13.5 ms | 53 / 48 |
+| Consecutive HUD Plus C05 replies less than 1 s apart | 516 ms | 463 ms | 410 / 386 |
+| All successive HUD Plus C05 replies | 569 ms | 573 ms | 552 / 604 |
+| C05 to 20E with one swap between C05 replies | 262 ms | 262 ms | 506 / 479 |
 
-`test_sampling.c` used a simulated data source with 100 different start offsets per publication interval. It measured the mean time from data publication to a fresh read by HUD Plus.
+The active-update interval fell about 10%. The overall interval and swap delay barely changed. Only three gear changes were recorded on H5. No timestamp connects a gear or RPM change directly to a projected frame. Visible latency remains unmeasured.
 
-| Publication interval | Fixed 100 ms polling | H5 adaptive polling |
-|---|---:|---:|
-| 100 ms | 49.50 ms | 11.72 ms |
-| 103 ms | 49.54 ms | 11.52 ms |
+## Offline checks and remaining tests
 
-The clock stops at the read. Rendering, MOST transfer and projection add time. Neither this test nor a service acknowledgement establishes the delay visible to the driver.
-
-## In-car checks still open
-
-Use the [paired packages](../README.md) only for matching H4 ↔ H5-native. Do not apply either directly to original H5. Park before changing settings or using a computer. Observe warnings only if they occur naturally. If factory information becomes obscured, stop safely and disable the feature or roll back.
-
-- [ ] **Identify the build.** Verify the `F36.7-H5-native` package origin. After reboot, run `03-HUD-Status.cmd`. Both H5 builds share `2.0.0-rc.1-f36.7-h5`, so the installation record alone cannot distinguish them.
-- [ ] **Check guidance.** Select **Turn-by-turn arrows** and start an Apple Maps route. Confirm that HUD Plus gives way, the first arrow appears on both displays, and lanes, distance, units and street names remain readable. Compare English and Chinese names where available. Check that ending the route clears the last instruction.
-- [ ] **Check factory priority twice.** Observe navigation and HUD Plus separately. Record any overlap or early replacement of the warning. After release, note how long the current content takes to return and whether it waits for the next instruction. A cancelled route must stay cleared. Mark any unobserved case as untested.
-- [ ] **Check HUD Plus.** Compare full, compact and digital layouts for leftover pixels and visible gear or RPM lag against the cluster. Check day/night transitions and SPORT or SPORT+ against the speed readout. The amber target is `#FC4400` before quantization. Selecting the S gear range alone does not select SPORT. Use the offline preview for high-RPM lights.
-- [ ] **Check rollback if performed.** Use the rollback package paired with the installed build. Verify `2.0.0-rc.1-f36.7-h4` and `F36.7-H4 service started`.
-
-For a public report, distinguish original H5 with native arrows from H5-native. Include layout, lighting, event sequence and approximate visible delay. Label estimates as such. Omit raw logs, credentials, vehicle identifiers, route details and identifiable images.
+- Rebuilt the ARM service and addon, compared both against the release, checked the service ABI, simulated 6WB and MOST, and verified the archive manifest and original RC1 comparison file.
+- Exercised the stock HUD-only upgrade with and without explicit `--cluster chs`, rejection of incompatible inputs and recovery after an interrupted installation in simulation.
+- Check first arrows, road names, lane guidance, cancellation, layout changes and night/SPORT transitions while parked. For naturally occurring alerts, distinguish overlap, premature replacement and delayed recovery. If a warning is obscured, stop safely and disable the feature.
+- Further work needs synchronized measurements of the cluster, HUD and service replies. Keep traces and identifiable images private.

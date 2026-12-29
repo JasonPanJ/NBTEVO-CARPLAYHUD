@@ -42,7 +42,7 @@ HMI_VERSION_FILE=/opt/hmi/ID5/data/ro/version.txt
 HMI_BIN=/opt/hmi/bin/zipped/HmiMain3D                 # what the HMI runs (LZO-packed; read through ziploader it is the plain ELF)
 HMI_BIN_PLAIN=/opt/hmi/bin/HmiMain3D                  # used when there is no zipped one
 CONN_LIB=/opt/conn/lib/carplay/devctrl/libconn_carplay.so
-ISSUES_URL=https://github.com/st1ng/nbtevo-carplay-advanced/issues/new
+ISSUES_URL=https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/issues/new
 PLUGIN=/var/opt/hmi/data/rw/Plugins/CarPlayMenu
 PLUGIN_DISK=/fs/sda1/opt/hmi/data/ID5/Plugins/CarPlayMenu   # the same folder on the disk: /var is a link the launcher makes later
 SETTINGS=/var/opt/hmi/data/rw/carplaymenu
@@ -747,10 +747,10 @@ if [ "$(uname -s)" != QNX ]; then
         step 'Checking the plugin files'
         [ -f "$SRC/libclusterhud-svc.so" ] && [ -s "$SRC/libclusterhud-svc.so" ] && [ ! -L "$SRC/libclusterhud-svc.so" ] || die 'Missing or linked libclusterhud-svc.so.'
         f36_sum=$($SHA256 < "$SRC/libclusterhud-svc.so") || die 'Cannot read libclusterhud-svc.so.'
-        [ "${f36_sum%% *}" = "5e9bddda191e987780f6516b9e504d83f8c63d961c8a0af2a1c759fad74c0465" ] || die 'Incorrect libclusterhud-svc.so. Extract the complete paired package.'
+        [ "${f36_sum%% *}" = "5e9bddda191e987780f6516b9e504d83f8c63d961c8a0af2a1c759fad74c0465" ] || die 'Incorrect libclusterhud-svc.so. Extract the complete H5 package.'
         [ -f "$SRC/f36-peer.bin" ] && [ -s "$SRC/f36-peer.bin" ] && [ ! -L "$SRC/f36-peer.bin" ] || die 'Missing or linked f36-peer.bin.'
         f36_sum=$($SHA256 < "$SRC/f36-peer.bin") || die 'Cannot read f36-peer.bin.'
-        [ "${f36_sum%% *}" = "2349ec231339e75e8d0b20f18da54f33dc28b4bb4cb24b647dc023355cf7daa7" ] || die 'Incorrect f36-peer.bin. Extract the complete paired package.'
+        [ "${f36_sum%% *}" = "27cc1880434aa2e8c1e9e562f29c3f32276c790179b052071329d9262356cf65" ] || die 'Incorrect f36-peer.bin. Extract the complete H5 package.'
         for item in $FILES; do
             [ -f "$SRC/$item" ] && [ -s "$SRC/$item" ] && [ ! -L "$SRC/$item" ] || die "Missing, empty or linked $SRC/$item (build it with build.sh)."
         done
@@ -774,19 +774,19 @@ if [ "$(uname -s)" != QNX ]; then
             [ "$(hex_at "$SRC/$item" 16 4)" = 03002800 ] || die "Not an ARM shared library: $SRC/$item"
         done
         f36_sum=$($SHA256 < "$SRC/librghook-chs.so") || die 'Cannot read librghook-chs.so.'
-        [ "${f36_sum%% *}" = "948c0d645b3038d848299c27aebc12a09461a7e8332e6598b6ca9753725553c3" ] || die 'Incorrect librghook-chs.so. Extract the complete paired package.'
+        [ "${f36_sum%% *}" = "948c0d645b3038d848299c27aebc12a09461a7e8332e6598b6ca9753725553c3" ] || die 'Incorrect librghook-chs.so. Extract the complete H5 package.'
         f36_sum=$($SHA256 < "$SRC/libCarPlayMenu.so") || die 'Cannot read libCarPlayMenu.so.'
-        [ "${f36_sum%% *}" = "91ba044106c700469f4b18333fb26d519f0220a92d410092f5111a5f8b442871" ] || die 'Incorrect libCarPlayMenu.so. Extract the complete paired package.'
+        [ "${f36_sum%% *}" = "91ba044106c700469f4b18333fb26d519f0220a92d410092f5111a5f8b442871" ] || die 'Incorrect libCarPlayMenu.so. Extract the complete H5 package.'
         f36_sum=$($SHA256 < "$SRC/addons/f36-rev/addon.so") || die 'Cannot read addons/f36-rev/addon.so.'
-        [ "${f36_sum%% *}" = "aab15d703dc0a882fa6a28791dddf11782fcd88c1445caeb9b27c67983d8d3c8" ] || die 'Incorrect addons/f36-rev/addon.so. Extract the complete paired package.'
+        [ "${f36_sum%% *}" = "aab15d703dc0a882fa6a28791dddf11782fcd88c1445caeb9b27c67983d8d3c8" ] || die 'Incorrect addons/f36-rev/addon.so. Extract the complete H5 package.'
         f36_sum=$($SHA256 < "$SRC/addons/f36-rev/addon.ini") || die 'Cannot read addons/f36-rev/addon.ini.'
-        [ "${f36_sum%% *}" = "ad4f5fb9a2a114937ab7f6029dd0045a9ba6c90e1a8867daf415a9e4b79919a6" ] || die 'Incorrect addons/f36-rev/addon.ini. Extract the complete paired package.'
+        [ "${f36_sum%% *}" = "ad4f5fb9a2a114937ab7f6029dd0045a9ba6c90e1a8867daf415a9e4b79919a6" ] || die 'Incorrect addons/f36-rev/addon.ini. Extract the complete H5 package.'
         f36_sum=$($SHA256 < "$SRC/CarPlayMenu.xml") || die 'Cannot read CarPlayMenu.xml.'
-        [ "${f36_sum%% *}" = "7c7bb5ba5964e2711ae50924111023452434799c2d347daf0d6d6316e9a582f4" ] || die 'Incorrect CarPlayMenu.xml. Extract the complete paired package.'
+        [ "${f36_sum%% *}" = "7c7bb5ba5964e2711ae50924111023452434799c2d347daf0d6d6316e9a582f4" ] || die 'Incorrect CarPlayMenu.xml. Extract the complete H5 package.'
         f36_sum=$($SHA256 < "$SRC/CarPlayMenu_ALL_Texts.zip") || die 'Cannot read CarPlayMenu_ALL_Texts.zip.'
-        [ "${f36_sum%% *}" = "c13c7342cf243f42398452d59136fdebc32ecd2fe4fb47ce533503d7890f8d06" ] || die 'Incorrect CarPlayMenu_ALL_Texts.zip. Extract the complete paired package.'
+        [ "${f36_sum%% *}" = "c13c7342cf243f42398452d59136fdebc32ecd2fe4fb47ce533503d7890f8d06" ] || die 'Incorrect CarPlayMenu_ALL_Texts.zip. Extract the complete H5 package.'
         f36_sum=$($SHA256 < "$SRC/addons.tab") || die 'Cannot read addons.tab.'
-        [ "${f36_sum%% *}" = "0e95cdb0faf736c26b8623062d83faf7b3ac66377d4fb128d960cd3bc661a313" ] || die 'Incorrect addons.tab. Extract the complete paired package.'
+        [ "${f36_sum%% *}" = "0e95cdb0faf736c26b8623062d83faf7b3ac66377d4fb128d960cd3bc661a313" ] || die 'Incorrect addons.tab. Extract the complete H5 package.'
         if command -v ksh >/dev/null 2>&1; then
             for item in boot.sh restart.sh; do ksh -n "$SRC/$item" >/dev/null 2>&1 || die "$item does not parse with ksh -n."; done
         else
@@ -1993,7 +1993,7 @@ chs_stop_service() {
 # F36.7 paired service update. The comparison image is temporary, never installed.
 F36_CHANGED=0
 F36_TARGET_BYTES=277456
-F36_PEER_BYTES=277044
+F36_PEER_BYTES=269028
 F36_TEMP=
 f36_service_check() {
     F36_REPLACE=0
@@ -2011,7 +2011,7 @@ f36_service_check() {
     for f36_in in "$CLUSTERHUD_HOME" "$CLUSTERHUD_HOME/users" "$CLUSTERHUD_HOME/users/$CHS_APP" "$CLUSTERHUD_HOME/version" "$f36_live"; do
         [ ! -L "$f36_in" ] || die "Refusing linked service path $f36_in."
     done
-    exists "$f36_live" || die 'No installed clusterhud service. Use this package for F36.7-H4 and F36.7-H5 Native only.'
+    exists "$f36_live" || die 'No installed clusterhud service. Start with upstream 2.0.0-rc.1 in HUD mode.'
     [ -f "$f36_live" ] && [ "$(chs_version_of "$CLUSTERHUD_HOME/version")" = 0.5.21 ] || die 'Expected a known clusterhud 0.5.21 installation.'
     f36_bytes=$(size_of "$f36_live") || die 'Cannot read installed clusterhud service size.'
     case "$f36_bytes" in
@@ -2041,7 +2041,7 @@ f36_service_swap() {
     [ "$F36_REPLACE" -eq 1 ] || die 'Service changed during installation.'
     F36_CHANGED=1
     mv -f "$F36_TEMP" "$f36_live" && diff "$f36_target" "$f36_live" >/dev/null 2>&1 || die 'Service replacement failed.'
-    say 'Paired F36 service replaced and verified. Restart the head unit after installation.'
+    say 'H5 service replaced and verified. Restart the head unit after installation.'
 }
 f36_service_restore() {
     [ "$F36_CHANGED" -eq 1 ] || return 0
@@ -2056,11 +2056,36 @@ f36_service_restore() {
         diff "$f36_saved" "$f36_live" >/dev/null 2>&1 || rollback_failed=1
 }
 
+# The service revision alone cannot identify the plugin or install mode.
+# Check the existing record during planning, before any file transaction.
+h5_check_source() {
+    [ "$MODE" = hud ] && [ "$CLUSTER_FORCE" = chs ] ||
+        die 'H5 requires install --hud --cluster chs. Use the supplied precheck and install scripts.'
+    [ -f "$RECORD" ] && [ ! -L "$RECORD" ] && [ -s "$RECORD" ] ||
+        die 'H5 needs the upstream RC1 install record. No changes made.'
+    [ "$(record_get mode)" = hud ] || die 'H5 requires an existing HUD-only installation.'
+    case "$(record_get cluster)" in
+        ''|chs) ;;
+        *) die 'The existing installation does not use clusterhud.' ;;
+    esac
+    if exists "$SETTINGS/cluster"; then
+        [ -f "$SETTINGS/cluster" ] && [ ! -L "$SETTINGS/cluster" ] &&
+            [ "$(cat "$SETTINGS/cluster")" = chs ] || die 'The installed cluster selection is not chs.'
+    fi
+    if [ "$F36_REPLACE" -eq 1 ]; then
+        [ "$(record_get version)" = 2.0.0-rc.1 ] || die 'H5 needs upstream 2.0.0-rc.1 with its original service.'
+    else
+        [ "$(record_get version)" = "$VERSION" ] || die 'The installed H5 service and record do not match.'
+    fi
+    say 'H5 source version, HUD mode and clusterhud service verified.'
+}
+
 chs_plan() {
     case "$ACTION" in
     install)
         f36_service_check
-        say "F36 service verified ($f36_bytes bytes, content matched)."
+        h5_check_source
+        say "H5 service verified ($f36_bytes bytes, content matched)."
         if [ -f "$CLUSTERHUD_HOME/prefs/bmp_swap" ] && grep -q '^0$' "$CLUSTERHUD_HOME/prefs/bmp_swap"; then
             say '6WB HUD base + layer is enabled. Untick it in Tester options before testing the map and restart.'
         fi
@@ -2153,7 +2178,7 @@ cluster_say() {     # cluster_say <probe line>
 hud_map_status() {
     say "HUD-MAP: observations from retained logs (may span multiple connections)"
     map_seen "$SETTINGS/install_record" '^version=2\.0\.0-rc\.1-f36\.7-h5$' 'f36.7-h5 install record'
-    say 'HUD-MAP: package = H5 Native (H4 arrows only)'
+    say 'HUD-MAP: package = H5 (native arrows)'
     map_seen "$SHMEM/clusterhud.log" 'core: F36[.]7-H5 6WB display arbitration (native H4 arrows)' 'H5 Native startup'
     map_seen "$SHMEM/clusterhud.log" 'most: H5 rev frames' 'H5 HUD Plus timing'
     map_seen "$SETTINGS/addon/f36-rev/a3" '^1' 'rev enabled'
@@ -2168,7 +2193,7 @@ hud_map_status() {
     map_seen "$SHMEM/clusterhud.log" 'F36[.]7-H4 82/02 guidance already submitted' 'guidance already submitted'
     map_seen "$SHMEM/clusterhud.log" 'F36[.]7-H4 82/02 compact recovery' 'compact recovery'
     map_seen "$SHMEM/clusterhud.log" 'F36[.]7-H4 82/02 compact retry' 'compact retry'
-    map_seen "$SHMEM/carplaymenu.log" 'CarPlayMenu: HUD Plus H3 layout' 'HUD Plus H3 layout'
+    map_seen "$SHMEM/carplaymenu.log" 'CarPlayMenu: HUD Plus H3 layout' 'HUD Plus layout'
     map_seen "$SHMEM/cpa-f36-rev.log" 'main starts' 'rev runner started'
     map_seen "$SHMEM/cpa-f36-rev.log" 'rev: waiting for telemetry' 'rev waited for data'
     map_seen "$SHMEM/cpa-f36-rev.log" 'rev: waiting for fresh RPM' 'rev waited for RPM'

@@ -1,39 +1,35 @@
-# NBTEVO-CARPLAYHUD · 6WB + NBTEVO · H5 Native
+# NBTEVO-CARPLAYHUD H5 · 6WB + NBTEVO
 
-**English** · [中文说明](#中文说明)
+[English](#english) · [中文](#中文)
 
-Based on upstream [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1). See the [test configuration](VALIDATION.md) for the firmware versions observed on one vehicle. Other vehicles with the same hardware still need testing.
+## English
 
-For an existing custom **F36.7-H4** installation on NBT Evo with 6WB and HUD. This is an experimental paired upgrade. The public build keeps H5 HUD Plus and uses H4 native arrows. The earlier H5 navigation bitmap repeatedly overlapped other HUD content on a vehicle. It is excluded. Factory warnings can still overlap native guidance. This build has been tested offline only.
+H5 is the first public release. It uses native CarPlay arrows and HUD Plus when navigation is idle. The source is based on [nbtevo-carplay-advanced 2.0.0-rc.1](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1). The new installer has only been tested offline. A factory alert may still overlap guidance.
 
-**Already on the earlier H5 with `05-Use-H4-Arrows.cmd` applied?** Keep that configuration and use your original H5 rollback if needed. The two H5 services differ even though the install record says H5. Do not mix packages or install either of these over original H5, stock RC1 or other versions.
+**Upgrade from stock 2.0.0 RC1 in HUD-only mode.** The vehicle must have 6WB, NBT Evo, a windshield HUD and the unmodified RC1 clusterhud service 0.5.21. A missing installation, full mode, a different service or another app sharing the service will block the upgrade. If you already run a private build with native arrows, keep your existing setup. Do not mix files or bypass a failed check.
 
-| Current → target | Extracted folder | After precheck |
-|---|---|---|
-| H4 → H5 Native | `F36-HUD-rc1-f36.7-H5-native` | `02-Install-HUD.cmd` |
-| H5 Native → H4 | `F36-HUD-f36.7-H5-native-to-f36.7-H4` | `02-Restore-H4.cmd` |
+1. Park, maintain stable power and ENET, and retain FSC, coding and installation backups. End BMW and CarPlay guidance, disable any active addon display and exit settings. Use only an authorized head unit on a trusted connection. The installer retains the upstream default SSH login.
+2. Download `NBTEVO-CARPLAYHUD-H5.zip` and `SHA256SUMS.txt`. Verify the ZIP with `Get-FileHash -Algorithm SHA256 .\NBTEVO-CARPLAYHUD-H5.zip` and extract it to an empty folder. Keep all files together.
+3. Run `01-Precheck.cmd`. It uploads temporary files and checks the installed version, mode and service. Stop on error. If the check passes, run `02-Install-HUD.cmd` in the same folder. The scripts use `--hud --cluster chs`.
+4. Follow the restart prompt. Run `03-HUD-Status.cmd` to check the install record and H5 service startup. The package label alone does not establish what is running. Select **Turn-by-turn arrows** in the HUD menu and enable **Show when not navigating** for HUD Plus if desired. Verify while parked.
+5. Keep backups, logs and credentials private. If an alert becomes hard to read, stop safely and disable the feature.
 
-1. Verify both **Native** release downloads against the release checksums and extract each to its own empty folder. Keep the pair together. Back up FSCs, coding and the existing installation. Both packages retain the public RC1 installer's default SSH login. Use only with your own authorized head unit on a trusted connection.
-2. Park, ensure stable power and ENET, end BMW and CarPlay guidance, disable HUD Plus temporarily and close settings. Run `01-Precheck.cmd` in the appropriate folder. This uploads temporary files. Stop on any error or mismatch.
-3. Use the second script in that same folder. Follow the reboot prompts and run `03-HUD-Status.cmd`. Check the target version. H5 Native reports `H5 Native (H4 arrows only)` as its package mode. A retained log entry alone cannot confirm the active build.
-4. Set the HUD to **Turn-by-turn arrows**. Re-enable HUD Plus for non-navigation if desired. Verify parked first. If the HUD obscures warnings, stop safely and disable the feature or use the matching rollback. Keep backups and raw logs private.
+### Return to upstream
 
-## 中文说明
+Follow the [upstream project’s instructions](https://github.com/st1ng/nbtevo-carplay-advanced#install). Uninstall the current extension first, restart and confirm the shared display service was removed before installing upstream. If another application still needs the service, stop. Installing over the same service version can leave a custom build in place.
 
-项目基于上游 [nbtevo-carplay-advanced **2.0.0-rc.1**](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1)。已核实的固件版本见[实测配置](VALIDATION.zh-CN.md)。相同硬件的其他车型仍需验证。
+## 中文
 
-仅用于已安装定制 **F36.7-H4** 的 NBT Evo、6WB 和 HUD 组合。公开测试版保留 H5 的 HUD Plus，导航沿用 H4 原生箭头。原 H5 导航位图在实车上反复叠图，公开版已移除该功能。原生箭头仍可能与原厂预警叠图。这个新构建仅通过离线验证。
+H5 为首个公开发行版，基于上游 [nbtevo-carplay-advanced 2.0.0-rc.1](https://github.com/st1ng/nbtevo-carplay-advanced/tree/v2.0.0-rc.1)。导航使用原生箭头，非导航时可显示 HUD Plus。新安装流程只通过离线测试，原厂预警仍可能与指引叠图。
 
-**如果原 H5 已执行 `05-Use-H4-Arrows.cmd`，保持现状即可。** 需要回退时请用原 H5 的配套回退包。两个版本的安装记录都写 H5，服务文件不同。下列两个包均不可直接用于原 H5、原版 RC1 或其他版本，切勿混用。
+**从上游原版 2.0.0 RC1 的 HUD 模式升级。** 需要 6WB、NBT Evo、挡风玻璃 HUD 和原版 RC1 的 clusterhud 0.5.21 服务。未装原版、完整模式、服务文件不匹配或其他应用共用服务时，升级会被拒绝。已使用原生箭头的内部测试车保持现状即可。不要混用文件或绕过预检。
 
-| 当前版本 → 目标 | 解压后的目录 | 预检成功后 |
-|---|---|---|
-| H4 → H5 Native | `F36-HUD-rc1-f36.7-H5-native` | `02-Install-HUD.cmd` |
-| H5 Native → H4 | `F36-HUD-f36.7-H5-native-to-f36.7-H4` | `02-Restore-H4.cmd` |
+1. 停车并保持供电和 ENET 稳定，保留 FSC、编码和安装备份。结束原厂及 CarPlay 导航，暂时关闭插件画面并退出设置。安装器沿用上游 SSH 默认自动登录，只在可信连接下操作本人有权限的车机。
+2. 下载 `NBTEVO-CARPLAYHUD-H5.zip` 和 `SHA256SUMS.txt`。用 `Get-FileHash -Algorithm SHA256 .\NBTEVO-CARPLAYHUD-H5.zip` 核对校验值，解压到空目录，保留完整文件。
+3. 运行 `01-Precheck.cmd`。预检会上传临时文件并核对版本、模式与服务。报错时请停止。预检成功后在同一目录运行 `02-Install-HUD.cmd`，脚本已包含 `--hud --cluster chs`。
+4. 按提示重启，再运行 `03-HUD-Status.cmd` 核对安装记录与 H5 服务启动信息。仅凭安装包标签无法确认运行状态。在 HUD 菜单选择「箭头」，按需勾选 HUD Plus 的「非导航时显示」，停车验证。
+5. 请勿公开日志、密码或车机备份。若显示影响原厂预警识别，请安全停车后停用。
 
-1. 用发布页校验值核对两个 **Native** 压缩包，各自解压到空目录，配套保留。备份 FSC、编码及原安装文件。两个包沿用上游公开 RC1 安装器的默认 SSH 自动登录方式，仅限在可信连接中用于本人有权限操作的车机。
-2. 停车并保持供电和 ENET 稳定。结束原厂与 CarPlay 导航，暂时关闭 HUD Plus 并退出设置。在对应目录运行 `01-Precheck.cmd`，预检会上传临时文件。发现报错或版本不符请停止。
-3. 在同一目录运行表中第二步脚本，按提示重启，再运行 `03-HUD-Status.cmd` 核对目标版本。公开版状态脚本提示 `H5 Native (H4 arrows only)`，单凭历史日志无法确认当前运行版本。
-4. HUD 选择「箭头」，按需重新开启 HUD Plus 的「非导航时显示」。先停车验证。若遮挡预警，安全停车后停用或用配套包回退。请勿公开备份、原始日志和车辆信息。
+### 回退到上游项目
 
-[GitHub · F36.7-H5 Native](https://github.com/JasonPanJ/NBTEVO-CARPLAYHUD/releases/tag/F36.7-H5-native)
+请按[上游项目说明](https://github.com/st1ng/nbtevo-carplay-advanced#install)操作。先卸载当前扩展，重启并确认显示服务已移除，再安装上游版本。若还有其他应用共用服务，请停止。直接覆盖安装可能保留同版本号的定制服务。
